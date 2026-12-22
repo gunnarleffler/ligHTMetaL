@@ -132,6 +132,13 @@ async function runShowcaseChecks(browser, base) {
           await sketchPage.locator('#editor .etch-viewport').waitFor();
         } finally { await sketchPage.close(); }
       }
+      await page.getByRole('tab', { name: 'Calendar', exact: true }).click();
+      const cal = page.locator('#calloy-calendar');
+      await cal.locator('.ntcal').waitFor({ state: 'visible' });
+      assert.match(await cal.textContent(), /Design review/, 'calendar tab mounts with sample schedule');
+      await page.getByRole('tab', { name: 'HTML Editor', exact: true }).click();
+      await page.getByRole('tab', { name: 'Calendar', exact: true }).click();
+      assert.equal(await cal.locator('.ntcal').count(), 1, 'tab changes reuse the calendar');
       await page.getByRole('tab', { name: 'Syntax Highlighter', exact: true }).click();
       await page.locator('#polish-output .token.keyword').first().waitFor();
       await assertANSIArt(page);

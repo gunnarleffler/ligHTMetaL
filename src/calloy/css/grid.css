@@ -1,0 +1,32 @@
+/* grid.css — shared frame primitives (spec §9.5). */
+
+/* Palette: semantic keys -> one custom property per key (spec §9.4). Keys only; no hex in the doc. */
+.ntcal [data-color='pine'] { --c: oklch(52% 0.09 165); }
+.ntcal [data-color='indigo'] { --c: oklch(52% 0.12 232); }
+.ntcal [data-color='plum'] { --c: oklch(52% 0.12 300); }
+.ntcal [data-color='amber'] { --c: oklch(58% 0.11 42); }
+.ntcal [data-color='slate'] { --c: oklch(52% 0.06 215); }
+.ntcal [data-color='rose'] { --c: oklch(54% 0.13 350); }
+.ntcal [data-color='moss'] { --c: oklch(52% 0.09 100); }
+.ntcal [data-color='teal'] { --c: oklch(52% 0.08 190); }
+.ntcal [data-color='sand'] { --c: oklch(58% 0.08 36); }
+.ntcal [data-color='violet'] { --c: oklch(52% 0.13 268); }
+.ntcal [data-color='uncategorized'] { --c: var(--ntcal-default-color); }
+
+.ntcal-chip,
+.ntcal-band {
+  --c: var(--ntcal-default-color);
+  /* Mix against the theme surface, never the system window color keyword (§9.3, §11.6#32). */
+  background: color-mix(in oklab, var(--c) 14%, var(--ntcal-surface));
+  border-left: 3px solid var(--c);
+  color: var(--ntcal-text-1);
+  border-radius: var(--ntcal-chip-radius);
+  padding: 1px 6px;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  text-align: left;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  min-height: 20px;
+}

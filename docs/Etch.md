@@ -14,8 +14,8 @@ fallback is deferred beyond v1 and is not implemented.** Editable SVG import
 supports a restricted vector subset with mandatory full-tree security checks and a
 confirmation dialog. Unsupported artwork is rejected clearly, never silently stripped
 or automatically rasterized.
-V1 acceptance is not complete. `specs/etch-spec.md` defines the contract;
-`etch-verification.md` tracks remaining checks and current verification.
+V1 acceptance is not complete. Real-device and accessibility validation remain
+limited.
 
 ## Compact editor UI
 
@@ -380,7 +380,6 @@ import's vector subset; SVG image fallback remains unimplemented.
 SVG import is **not a general-purpose sanitizer** and returns no DOM or sanitized
 markup. Its mandatory pipeline checks bounded XML, resolves styles/coordinates,
 converts supported geometry and validates native data before atomic insertion.
-See `etch-maintenance.md` for module boundaries and maintenance invariants.
 
 Compatibility fixtures cover declarations/comments, namespace-prefixed SVG, pasted
 snippets missing `xmlns` (not explicit wrong namespaces), Inkscape/RDF metadata, unused
@@ -744,9 +743,8 @@ an explicit setting inside their own document; CSS does not cross frame boundari
 
 The default surface, panel, text, border and accent palettes match Lightmetal's
 base colors. Mode sharing is not skin sharing: Frost/Substantial/etc. remain
-Lightmetal-specific skins. A shared semantic skin palette is recorded as a future
-Lightmetal suggestion in `etch-maintenance.md`. Do not add `.lightmetal` classes to
-Etch to try to apply an editor skin.
+Lightmetal-specific skins. Do not add `.lightmetal` classes to Etch to try to apply
+an editor skin.
 
 The demo's **Appearance** selector demonstrates Auto/Light/Dark on the whole page.
 The setting is presentation only: it never changes native drawing colors/background,
@@ -826,7 +824,7 @@ resource-limit, responsive UI and lifecycle checks. The original foundation suit
 runs only in Chromium: its corrupt-PNG fixture depends on that engine's decoder
 behavior. Other browser suites run in Chromium and Firefox. Chromium-only synthetic
 pen/touch cases do not establish real-device support. WebKit is optional and is
-not native Safari coverage. See [verification limits](etch-verification.md).
+not native Safari coverage.
 
 ### Implemented public API
 
@@ -882,8 +880,8 @@ not native Safari coverage. See [verification limits](etch-verification.md).
 - `cancel()` cancels navigation, previews and pending load/import; `destroy()` is idempotent.
 
 Layer order is bottom-to-top; the panel displays topmost first. Merge Down preserves
-world transforms and object order without rasterization. Native schema and limits
-are in SPEC sections 4–5. Unknown keys are discarded, unknown types/versions rejected.
+world transforms and object order without rasterization. Native document loading
+discards unknown keys and rejects unknown types or versions.
 Native embedded images must be still PNG or WebP with verified MIME/container/header
 dimensions and successful browser decoding. Exact compressed bytes persist on save. No raw SVG or external URLs are retained. Default limit overrides
 can only reduce known limits (`layers`, `elements`, `pointsPerElement`, `points`,
@@ -952,8 +950,7 @@ editing format; history, selection, tool/view state, and revision tokens are not
 No reference implementation code or fixtures are shipped or used as test oracles.
 Fixtures are independently authored/generated. Wet geometry currently
 validates the complete destination once per frame, favoring correctness over speed
-on large attachments. The internal import/lifecycle security pass and its fixes are
-recorded in `etch-security-review.md`. Host-specific security checks, independent assurance,
-manual accessibility and real-device acceptance remain open. SVG image fallback, Text and general vector opacity
-are deferred beyond v1; formal performance baselining is also deferred by agreement.
-See SPEC sections 13–14 and etch-verification.md for current scope and verification.
+on large attachments. Host-specific security checks, independent assurance,
+manual accessibility and real-device acceptance remain open. SVG image fallback,
+Text and general vector opacity are deferred beyond v1; formal performance
+baselining is also deferred.

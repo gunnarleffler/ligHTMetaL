@@ -1,0 +1,393 @@
+{
+  "format": "CALloy",
+  "version": 3,
+  "uid": "6b2f0f4a-1c3d-4e58-9a77-0f1e2d3c4b5a",
+  "updatedAt": "2027-01-04T15:12:00Z",
+  "settings": {
+    "timezone": "America/New_York",
+    "firstDayOfWeek": 0,
+    "defaultView": "month",
+    "dayStartHour": 0,
+    "dayEndHour": 24,
+    "slotMinutes": 15,
+    "termStart": "2027-01-18",
+    "termEnd": "2027-05-07",
+    "hideCompleted": false,
+    "zoneDisplay": "document",
+    "locale": "en-US"
+  },
+  "categories": [
+    {
+      "id": "c_chem",
+      "name": "Organic Chemistry",
+      "color": "pine",
+      "order": 0
+    },
+    {
+      "id": "c_calc",
+      "name": "Calculus II",
+      "color": "indigo",
+      "order": 1
+    },
+    {
+      "id": "c_ap",
+      "name": "Anatomy & Physiology",
+      "color": "rose",
+      "order": 2
+    },
+    {
+      "id": "c_personal",
+      "name": "Personal",
+      "color": "amber",
+      "order": 3
+    }
+  ],
+  "events": [
+    {
+      "id": "e_chem_lec",
+      "title": "Organic Chemistry Lecture",
+      "description": "Chapter 12; bring lab notebook",
+      "categoryId": "c_chem",
+      "color": null,
+      "start": "2027-01-19T14:00:00Z",
+      "end": "2027-01-19T15:15:00Z",
+      "zone": "America/New_York",
+      "allDay": false,
+      "recurrence": {
+        "freq": "weekly",
+        "interval": 1,
+        "byDay": [
+          "TU",
+          "TH"
+        ],
+        "until": "2027-05-06",
+        "localStart": "2027-01-19T09:00",
+        "localEnd": "2027-01-19T10:15"
+      },
+      "exdates": [],
+      "overrides": {}
+    },
+    {
+      "id": "e_calc_lec",
+      "title": "Calculus II Lecture",
+      "description": "",
+      "categoryId": "c_calc",
+      "color": null,
+      "start": "2027-01-19T16:00:00Z",
+      "end": "2027-01-19T17:15:00Z",
+      "zone": "America/New_York",
+      "allDay": false,
+      "recurrence": {
+        "freq": "weekly",
+        "interval": 1,
+        "byDay": [
+          "TU",
+          "TH"
+        ],
+        "until": "2027-05-06",
+        "localStart": "2027-01-19T11:00",
+        "localEnd": "2027-01-19T12:15"
+      },
+      "exdates": [],
+      "overrides": {}
+    },
+    {
+      "id": "e_ap_lab",
+      "title": "A&P Lab",
+      "description": "Lab coat required",
+      "categoryId": "c_ap",
+      "color": null,
+      "start": "2027-01-20T18:00:00Z",
+      "end": "2027-01-20T21:00:00Z",
+      "zone": "America/New_York",
+      "allDay": false,
+      "recurrence": {
+        "freq": "weekly",
+        "interval": 1,
+        "byDay": [
+          "WE"
+        ],
+        "until": "2027-04-28",
+        "localStart": "2027-01-20T13:00",
+        "localEnd": "2027-01-20T16:00"
+      },
+      "exdates": [],
+      "overrides": {}
+    },
+    {
+      "id": "e_study",
+      "title": "Study group",
+      "description": "Three-way overlap demo",
+      "categoryId": "c_personal",
+      "color": "teal",
+      "start": "2027-02-16T23:00:00Z",
+      "end": "2027-02-17T00:30:00Z",
+      "zone": "America/New_York",
+      "allDay": false,
+      "recurrence": null,
+      "exdates": [],
+      "overrides": {}
+    },
+    {
+      "id": "e_study2",
+      "title": "Study group (Calculus)",
+      "description": "",
+      "categoryId": "c_calc",
+      "color": null,
+      "start": "2027-02-16T23:30:00Z",
+      "end": "2027-02-17T01:00:00Z",
+      "zone": "America/New_York",
+      "allDay": false,
+      "recurrence": null,
+      "exdates": [],
+      "overrides": {}
+    },
+    {
+      "id": "e_study3",
+      "title": "Study group (A&P)",
+      "description": "",
+      "categoryId": "c_ap",
+      "color": null,
+      "start": "2027-02-17T00:00:00Z",
+      "end": "2027-02-17T01:30:00Z",
+      "zone": "America/New_York",
+      "allDay": false,
+      "recurrence": null,
+      "exdates": [],
+      "overrides": {}
+    },
+    {
+      "id": "e_spring_break",
+      "title": "Spring break",
+      "description": "No classes",
+      "categoryId": null,
+      "color": "sand",
+      "start": "2027-03-15",
+      "end": "2027-03-19",
+      "allDay": true,
+      "recurrence": null,
+      "exdates": [],
+      "overrides": {}
+    },
+    {
+      "id": "e_midterm_period",
+      "title": "Midterm period",
+      "description": "",
+      "categoryId": null,
+      "color": "plum",
+      "start": "2027-02-22",
+      "end": "2027-02-26",
+      "allDay": true,
+      "recurrence": null,
+      "exdates": [],
+      "overrides": {}
+    },
+    {
+      "id": "e_journal",
+      "title": "Daily journal",
+      "description": "Ten minutes",
+      "categoryId": "c_personal",
+      "color": null,
+      "start": "2027-01-19T02:00:00Z",
+      "end": "2027-01-19T02:15:00Z",
+      "zone": "America/New_York",
+      "allDay": false,
+      "recurrence": {
+        "freq": "daily",
+        "interval": 1,
+        "until": "2027-02-28",
+        "localStart": "2027-01-18T21:00",
+        "localEnd": "2027-01-18T21:15"
+      },
+      "exdates": [
+        "2027-01-25T21:00"
+      ],
+      "overrides": {
+        "2027-02-02T21:00": {
+          "title": "Daily journal (moved later)",
+          "start": "2027-02-03T03:00:00Z",
+          "end": "2027-02-03T03:15:00Z"
+        }
+      }
+    },
+    {
+      "id": "e_club",
+      "title": "Robotics club",
+      "description": "Every other Tuesday",
+      "categoryId": "c_personal",
+      "color": null,
+      "start": "2027-01-20T00:00:00Z",
+      "end": "2027-01-20T01:30:00Z",
+      "zone": "America/New_York",
+      "allDay": false,
+      "recurrence": {
+        "freq": "weekly",
+        "interval": 2,
+        "byDay": [
+          "TU"
+        ],
+        "until": "2027-05-04",
+        "localStart": "2027-01-19T19:00",
+        "localEnd": "2027-01-19T20:30"
+      },
+      "exdates": [],
+      "overrides": {}
+    },
+    {
+      "id": "e_dst_gap",
+      "title": "DST gap demo (02:30 does not exist on 03-14)",
+      "description": "Renders at 03:30 on 2027-03-14",
+      "categoryId": null,
+      "color": "violet",
+      "start": "2027-03-13T07:30:00Z",
+      "end": "2027-03-13T08:45:00Z",
+      "zone": "America/New_York",
+      "allDay": false,
+      "recurrence": {
+        "freq": "daily",
+        "interval": 1,
+        "until": "2027-03-15",
+        "localStart": "2027-03-13T02:30",
+        "localEnd": "2027-03-13T03:45"
+      },
+      "exdates": [],
+      "overrides": {}
+    },
+    {
+      "id": "e_dst_fold",
+      "title": "DST fold demo (01:30 happens twice)",
+      "description": "Shows the earlier instant on 2027-11-07",
+      "categoryId": null,
+      "color": "slate",
+      "start": "2027-11-07T05:30:00Z",
+      "end": "2027-11-07T07:30:00Z",
+      "zone": "America/New_York",
+      "allDay": false,
+      "recurrence": null,
+      "exdates": [],
+      "overrides": {}
+    },
+    {
+      "id": "e_reading_week",
+      "title": "Reading week (no classes)",
+      "description": "",
+      "categoryId": null,
+      "color": "moss",
+      "start": "2027-03-01",
+      "end": "2027-03-07",
+      "allDay": true,
+      "recurrence": null,
+      "exdates": [],
+      "overrides": {}
+    },
+    {
+      "id": "e_tokyo_call",
+      "title": "Call with Tokyo lab",
+      "description": "09:00 in Tokyo — Monday evening in New York",
+      "categoryId": "c_chem",
+      "color": null,
+      "start": "2027-03-02T00:00:00Z",
+      "end": "2027-03-02T01:00:00Z",
+      "zone": "Asia/Tokyo",
+      "allDay": false,
+      "recurrence": null,
+      "exdates": [],
+      "overrides": {}
+    }
+  ],
+  "tasks": [
+    {
+      "id": "t_ps4",
+      "title": "Problem set 4",
+      "description": "Sections 4.1–4.4",
+      "categoryId": "c_calc",
+      "color": null,
+      "due": "2027-02-19T02:00:00Z",
+      "zone": "America/New_York",
+      "done": false,
+      "doneAt": null,
+      "recurrence": null,
+      "completions": {}
+    },
+    {
+      "id": "t_labrep",
+      "title": "Lab report",
+      "description": "",
+      "categoryId": "c_ap",
+      "color": null,
+      "due": "2027-02-19",
+      "done": true,
+      "doneAt": "2027-02-18T23:40:00Z",
+      "recurrence": null,
+      "completions": {}
+    },
+    {
+      "id": "t_read",
+      "title": "Read Chapter 12",
+      "description": "",
+      "categoryId": "c_chem",
+      "color": null,
+      "due": "2027-02-16",
+      "done": false,
+      "doneAt": null,
+      "recurrence": null,
+      "completions": {}
+    },
+    {
+      "id": "t_journal_task",
+      "title": "Journal",
+      "description": "Recurring task; completion tracked per day",
+      "categoryId": "c_personal",
+      "color": null,
+      "due": "2027-02-17",
+      "done": false,
+      "doneAt": null,
+      "recurrence": {
+        "freq": "weekly",
+        "interval": 1,
+        "byDay": [
+          "WE"
+        ],
+        "until": "2027-04-28"
+      },
+      "completions": {
+        "2027-02-24": "2027-02-24T21:12:04Z"
+      }
+    },
+    {
+      "id": "t_overdue",
+      "title": "Overdue library book",
+      "description": "Date-only, past due",
+      "categoryId": null,
+      "color": null,
+      "due": "2027-02-10",
+      "done": false,
+      "doneAt": null,
+      "recurrence": null,
+      "completions": {}
+    },
+    {
+      "id": "t_quiz",
+      "title": "Weekly quiz",
+      "description": "Due 21:00 New York time every Thursday, through DST",
+      "categoryId": "c_calc",
+      "color": null,
+      "due": "2027-02-19T02:00:00Z",
+      "zone": "America/New_York",
+      "done": false,
+      "doneAt": null,
+      "recurrence": {
+        "freq": "weekly",
+        "interval": 1,
+        "byDay": [
+          "TH"
+        ],
+        "until": "2027-04-29",
+        "localDue": "2027-02-18T21:00"
+      },
+      "completions": {
+        "2027-02-18": "2027-02-19T03:10:00Z"
+      }
+    }
+  ]
+}

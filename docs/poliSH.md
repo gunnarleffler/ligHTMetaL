@@ -70,9 +70,9 @@ The main `lightmetal` package entry remains the HTML editor.
 
 Grammars classify source lexically; they do not compile or validate it. Markdown
 highlighting colors the original markers, not rendered headings or emphasis.
-ANSI conversion is a separate rendering mode, not one of the 49 grammars. See the
-[specification](specs/polish-spec.md#language-catalog-and-boundaries) for IDs,
-aliases, language-specific coverage, and extension points.
+ANSI conversion is a separate rendering mode, not one of the 49 grammars.
+The language modules in `src/polish/languages/` list their IDs and aliases. See
+[writing grammars](poliSH-grammars.md) for extension points.
 
 ### Unlabelled code
 
@@ -147,7 +147,7 @@ source styling. Omit the hook to keep the existing behavior.
 With `polish.css` loaded, default source and preview colors follow the editor's
 mode and system changes. Source highlighting changes colors only, not typography.
 For a fixed preview palette, add `polish theme-NAME` to `.lightmarkdown-preview`.
-This source-highlighting API is available in lightmetal 0.7.0.
+This source-highlighting API is available in lightmetal 0.8.0.
 
 MaiDEn preserves poliSH's fixed token classes but continues to remove inline
 styles. ANSI colors work in standalone output; ANSI text in MaiDEn remains readable
@@ -184,7 +184,7 @@ HTML parsing in the browser can normalize CRLF.
 
 The explicit loader prepares trusted, application-owned module manifests before
 synchronous highlighting. It does not turn user labels into import paths. See the
-[technical contracts](specs/polish-spec.md) for grammar authoring, captures,
+[writing grammars](poliSH-grammars.md) for grammar authoring, captures,
 embedding, scanner callbacks, loading, and diagnostics.
 
 ## ANSI and terminal output

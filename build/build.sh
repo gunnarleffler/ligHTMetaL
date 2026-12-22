@@ -11,6 +11,7 @@
 #   MeltDown.*          optional ligHTMetaL::MeltDown parser: IIFE, minified, ESM
 #   polish.*            optional full-catalog syntax highlighter, CSS themes
 #   etch.*              independent sketch editor: IIFE, minified, ESM, CSS
+#   calloy.*            independent planner calendar: IIFE, minified, ESM, CSS
 #   skins/*.css         optional skins, plain and minified
 #
 # Run `npm install` first.
@@ -47,7 +48,14 @@ mkdir -p "$DIST"
 cp "$SRC/etch.css" "$DIST/etch.css"
 "$ESBUILD" "$SRC/etch.css" --minify --outfile="$DIST/etch.min.css"
 
+"$ESBUILD" "$SRC/calloy.js" --bundle --format=iife --global-name=calloy --target=es2022 --outfile="$DIST/calloy.js"
+"$ESBUILD" "$SRC/calloy.js" --bundle --format=iife --global-name=calloy --target=es2022 --minify --outfile="$DIST/calloy.min.js"
+"$ESBUILD" "$SRC/calloy.js" --bundle --format=esm --target=es2022 --outfile="$DIST/calloy.esm.js"
+"$ESBUILD" "$SRC/calloy.css" --bundle --outfile="$DIST/calloy.css"
+"$ESBUILD" "$SRC/calloy.css" --bundle --minify --outfile="$DIST/calloy.min.css"
+
 node "$ROOT/build/polish-css.mjs"
+node "$ROOT/build/llms-txt.mjs"
 cp "$SRC/polish.css" "$DIST/polish.css"
 "$ESBUILD" "$SRC/polish.css" --minify --outfile="$DIST/polish.min.css"
 
@@ -72,4 +80,6 @@ echo "dist/lightmetal.esm.js  $(bytes "$DIST/lightmetal.esm.js") bytes gzip"
 echo "dist/lightmetal.css     $(bytes "$DIST/lightmetal.css") bytes gzip"
 echo "dist/maiden.min.js $(bytes "$DIST/maiden.min.js") bytes gzip"
 echo "dist/polish.min.js $(bytes "$DIST/polish.min.js") bytes gzip"
+echo "dist/calloy.min.js $(bytes "$DIST/calloy.min.js") bytes gzip"
+echo "dist/calloy.min.css $(bytes "$DIST/calloy.min.css") bytes gzip"
 echo "Built dist/ from src/"

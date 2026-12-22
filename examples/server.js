@@ -9,6 +9,7 @@ const types = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8', '.md': 'text/plain; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
   '.ans': 'text/plain; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml'
 };
@@ -37,11 +38,11 @@ function createDevServer({ root = path.resolve(__dirname, '..'), log = console.l
       directory = 'examples'; relative = pathname === '/' ? 'index.html' : pathname.slice(1);
     } else if (pathname.startsWith('/examples/')) {
       directory = 'examples'; relative = pathname.slice('/examples/'.length) || 'index.html';
-    } else if (pathname.startsWith('/etch/')) {
+    } else if (pathname.startsWith('/etch/') || pathname.startsWith('/calloy/')) {
       directory = 'examples'; relative = pathname.slice(1);
     } else if (pathname.startsWith('/dist/')) {
       directory = 'dist'; relative = pathname.slice('/dist/'.length);
-    } else if (['/README.md', '/ligHTMetaL.png'].includes(pathname)) {
+    } else if (['/README.md', '/ligHTMetaL.png', '/llms.txt', '/llms-full.txt'].includes(pathname)) {
       directory = ''; relative = pathname.slice(1);
     } else if (pathname === '/img/tiny.png') {
       directory = 'examples'; relative = 'images/tiny.png';

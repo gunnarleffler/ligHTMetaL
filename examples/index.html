@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="../dist/maiden.css">
   <link rel="stylesheet" href="../dist/polish.css">
   <link rel="stylesheet" href="../dist/etch.css">
+  <link rel="stylesheet" href="../dist/calloy.css">
   <link rel="stylesheet" href="../examples/showcase.css">
 </head>
 <body>
@@ -18,10 +19,9 @@
       <button id="theme-toggle" class="tool" type="button">Theme: auto</button>
     </div>
     <img class="logo" src="../ligHTMetaL.png" alt="ligHTMetaL logo" width="640">
-    <p class="pitch"><strong>Write. Render. Add a little poliSH.</strong>
-      Edit Markdown beside a live preview, write rich HTML, or turn Markdown into HTML.
-      Five independent JavaScript libraries, including code highlighting and sketching. Zero runtime dependencies.
-      No accounts, tracking, or cloud required.</p>
+    <p class="pitch"><strong>Write. Sketch. Plan. Add a little poliSH.</strong>
+      Six small, standalone JavaScript tools for everyday web apps: rich HTML and Markdown editors, a parser, syntax highlighting, a sketch pad, and a planner calendar.
+      Plain JS and CSS, built to self-host and keep working.</p>
   </header>
   <div class="tabs" role="tablist" aria-label="Examples">
     <button class="tab" role="tab" id="tab-markdown" aria-controls="panel-markdown" aria-selected="true" type="button">Markdown Editor</button>
@@ -29,6 +29,7 @@
     <button class="tab" role="tab" id="tab-parser" aria-controls="panel-parser" aria-selected="false" tabindex="-1" type="button">Markdown Parser</button>
     <button class="tab" role="tab" id="tab-polish" aria-controls="panel-polish" aria-selected="false" tabindex="-1" type="button">Syntax Highlighter</button>
     <button class="tab" role="tab" id="tab-etch" aria-controls="panel-etch" aria-selected="false" tabindex="-1" type="button">Sketch Editor</button>
+    <button class="tab" role="tab" id="tab-calloy" aria-controls="panel-calloy" aria-selected="false" tabindex="-1" type="button">Calendar</button>
     <button class="tab" role="tab" id="tab-readme" aria-controls="panel-readme" aria-selected="false" tabindex="-1" type="button">README.md</button>
   </div>
   <section role="tabpanel" id="panel-markdown" aria-labelledby="tab-markdown">
@@ -97,6 +98,14 @@ console.log(message);</textarea>
       refreshing the page clears it. Use Export to keep a PNG or SVG.</p>
     <p>Etch is an unreleased addition. Real-device and assistive-technology checks remain unverified.</p>
   </section>
+  <section role="tabpanel" id="panel-calloy" aria-labelledby="tab-calloy" hidden>
+    <h2>lig<span class="cap">H</span><span class="cap">T</span><span class="cap">M</span>eta<span class="cap">L</span>::<span class="cap">C</span><span class="cap">A</span><span class="cap">L</span>loy — the planner calendar</h2>
+    <p>Month, Week, Day, and Agenda views with recurring events, tasks, timezones, undo/redo, and ICS import/export.
+      Your application owns storage and persistence.</p>
+    <div class="actions"><a href="calloy/index.html">Open the standalone calendar demo →</a></div>
+    <div id="calloy-calendar"></div>
+    <p>Click any event to inspect or edit it, switch views, or add a new item. Changes stay in memory while you explore; refreshing resets the sample schedule.</p>
+  </section>
   <section role="tabpanel" id="panel-readme" aria-labelledby="tab-readme" hidden>
     <h2>README.md, rendered by <span class="cap">M</span>elt<span class="cap">D</span>own and poli<span class="cap">S</span><span class="cap">H</span></h2>
     <p>The actual <a id="readme-source" href="../README.md" download>README.md</a>, parsed locally with highlighted code examples.
@@ -131,6 +140,7 @@ console.log(message);</textarea>
 <script src="../dist/maiden.js"></script>
 <script src="../dist/polish.js"></script>
 <script src="../dist/etch.js"></script>
+<script src="../dist/calloy.js"></script>
 <script src="../examples/code-blocks.js"></script>
 <script src="../examples/polish-demo.js"></script>
 <script src="../examples/polish-playground.js"></script>

@@ -24,6 +24,7 @@ const bundles = [
   "MeltDown.js", "MeltDown.min.js", "MeltDown.esm.js",
   "polish.js", "polish.min.js", "polish.esm.js", "polish.css", "polish.min.css",
   "etch.js", "etch.min.js", "etch.esm.js", "etch.css", "etch.min.css",
+  "calloy.js", "calloy.min.js", "calloy.esm.js", "calloy.css", "calloy.min.css",
   ...skinNames.flatMap((name) => [`skins/${name}.css`, `skins/${name}.min.css`])
 ];
 
@@ -72,14 +73,17 @@ async function main() {
     const files = packed.files.map((file) => file.path).sort();
     const polishSources = fs.readdirSync(path.join(ROOT, 'src/polish'), { recursive: true }).filter(name => name.endsWith('.js')).map(name => 'src/polish/' + name);
     const etchSources = fs.readdirSync(path.join(ROOT, 'src/etch'), {recursive:true}).filter(name => name.endsWith('.js')).map(name => 'src/etch/' + name);
+    const calloySources = fs.readdirSync(path.join(ROOT, 'src/calloy'), { recursive: true }).filter(name => /\.(?:js|css)$/.test(name)).map(name => 'src/calloy/' + name);
+    assert.equal(calloySources.length, 36, 'Review the CALloy source allowlist when adding modules');
     assert.equal(etchSources.length, 48, 'Review the Etch source allowlist when adding modules');
     assert.equal(polishSources.length, 69, 'Review the poliSH source allowlist when adding modules');
     assert.deepEqual(files, [
       ...['react', 'vue'].flatMap(framework => ['index.js', 'package.json', 'README.md', 'LICENSE'].map(name => `adapters/${framework}/${name}`)),
-      "CHANGELOG.md", "LICENSE", "README.md", "package.json", "ligHTMetaL.png", "docs/reference.md", "docs/frameworks.md", "docs/MeltDown.md", "docs/poliSH.md", "docs/specs/polish-spec.md",
-      'docs/Etch.md', 'docs/etch-maintenance.md', 'docs/etch-security-review.md', 'docs/etch-future-work.md', 'docs/etch-verification.md', 'docs/etch-svg-fallback-audit.md', 'docs/specs/etch-spec.md', 'src/etch.js', 'src/etch.css', ...etchSources,
+      "CHANGELOG.md", "LICENSE", "README.md", "package.json", "ligHTMetaL.png", "llms.txt", "llms-full.txt", "docs/reference.md", "docs/frameworks.md", "docs/MeltDown.md", "docs/poliSH.md", "docs/poliSH-grammars.md",
+      'docs/Etch.md', 'docs/CALloy.md', 'docs/CALloy-format.md', 'docs/markdown-commands.md', 'docs/markdown-syntax.md', 'src/etch.js', 'src/etch.css', ...etchSources,
+      'src/calloy.js', 'src/calloy.css', ...calloySources,
       'src/polish.js', 'src/polish-full.js', 'src/polish-languages.js', 'src/polish.css', ...polishSources,
-      "src/MeltDown.js", "src/lightmetal.js", "src/lightmetal.css", "src/maiden.js", "src/maiden.css", "src/markdown-preview.js", "src/markdown-source-highlight.js", "src/toolbar-groups.js", "src/html-formatting.js", "src/html-toolbar-overflow.js",
+      "src/MeltDown.js", "src/lightmetal.js", "src/lightmetal.css", "src/maiden.js", "src/maiden.css", "src/markdown-preview.js", "src/markdown-source-highlight.js", "src/markdown-image-files.js", "src/markdown-image-popover.js", "src/toolbar-groups.js", "src/html-formatting.js", "src/html-toolbar-overflow.js",
       ...skinNames.map((name) => `src/skins/${name}.css`),
       ...bundles.map((name) => `dist/${name}`)
     ].sort(), "Unexpected package contents");
@@ -128,6 +132,9 @@ async function main() {
       import "lightmetal/dist/skins/frost.css";
       import { init as initMarkdown } from "lightmetal/dist/maiden.esm.js";
       import "lightmetal/dist/maiden.css";
+      import { createCalendar } from 'lightmetal/dist/calloy.esm.js';
+      import 'lightmetal/dist/calloy.css';
+      window.__createCalendar = createCalendar;
       import {createEtch} from 'lightmetal/dist/etch.esm.js';
       import 'lightmetal/dist/etch.css';
       window.__createEtch = createEtch;
@@ -152,6 +159,12 @@ async function main() {
       if (url.pathname === "/") {
         const mode = url.searchParams.get("mode");
         const prefix = "/node_modules/lightmetal/dist/";
+        if (url.searchParams.has('calloy')) {
+          const script = mode === 'esm' ? `<script type="module">import {createCalendar} from '${prefix}calloy.esm.js';window.__calendar=createCalendar(document.getElementById('calloy'));</script>` : `<script src="${prefix}calloy${mode === 'min' ? '.min' : ''}.js"></script><script>window.__calendar=calloy.createCalendar(document.getElementById('calloy'));</script>`;
+          res.setHeader('Content-Type','text/html');
+          res.end(`<!doctype html><link rel="stylesheet" href="${prefix}calloy${mode === 'min' ? '.min' : ''}.css"><div id="calloy"></div>${script}`);
+          return;
+        }
         if (url.searchParams.has('etch')) {
           const script = mode === 'esm' ? `<script type="module">import {createEtch} from '${prefix}etch.esm.js';window.__etch=createEtch(document.getElementById('etch'));</script>` : `<script src="${prefix}etch${mode === 'min' ? '.min' : ''}.js"></script><script>window.__etch=etch.createEtch(document.getElementById('etch'));</script>`;
           res.setHeader('Content-Type','text/html');
@@ -280,6 +293,12 @@ async function main() {
               const e=window.__createEtch(host); e.setBackground('#FAF8F2');
               const background=e.save().background; e.destroy(); host.remove(); return background;
             }), '#FAF8F2');
+            assert.equal(await page.evaluate(() => {
+              const host = document.createElement('div'); document.body.append(host);
+              const calendar = window.__createCalendar(host);
+              const version = JSON.parse(calendar.getData()).version;
+              calendar.destroy(); host.remove(); return version;
+            }), 3);
             assert.match(await page.evaluate(() => __polish.highlight('const x = 42;', 'js')), /token keyword/);
             assert.equal(await page.evaluate(() => __polish.hasLanguage('python')), false, 'Selected-language bundle must not import the full catalog');
           }
@@ -312,6 +331,13 @@ async function main() {
             const result={version:e.save().version, background:e.save().background, undone};
             e.destroy(); e.destroy(); return result;
           }), {version:1,background:'#FAF8F2',undone:null});
+          await page.goto(`${base}/?calloy=1&mode=${mode}`);
+          await page.waitForFunction(() => window.__calendar);
+          assert.equal(await page.evaluate(() => {
+            const calendar = window.__calendar;
+            const version = JSON.parse(calendar.getData()).version;
+            calendar.destroy(); return version;
+          }), 3);
           await page.goto(`${base}/?polish=1&mode=${mode}`);
           await page.waitForFunction(() => window.__polish);
           const result = await page.evaluate(() => {
@@ -333,7 +359,7 @@ async function main() {
       } finally {
         await browser.close();
       }
-      console.log(`package ${name}: HTML + Markdown + poliSH + Etch IIFE/minified/ESM/bundler, ${skinNames.length} skins (plain/minified) ok`);
+      console.log(`package ${name}: HTML + Markdown + poliSH + Etch + CALloy IIFE/minified/ESM/bundler, ${skinNames.length} skins (plain/minified) ok`);
     }
     console.log(`package ${metadata.version}: ${files.length} files; script-free install ok`);
     if (ARCHIVE) console.log(`Verified archive: ${ARCHIVE}`);

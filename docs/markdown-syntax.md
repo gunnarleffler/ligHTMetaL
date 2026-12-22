@@ -288,9 +288,8 @@ Inert-source checks reject generated inputs and tables.
 
 - Broader CommonMark/GFM conformance, malformed-input, and container coverage.
 - Controlled large-document performance, cache high-water memory, and formal budgets.
-- Real input and accessibility validation follow the
-  [approved release scope](releasing.md#approved-validation-scope). Linux WebKit
-  isolation limits remain; its results do not establish Safari support.
+- Real input and accessibility coverage is limited. Linux WebKit results do not
+  establish native Safari support.
 - Reassess parser dependencies or tokenizer structure only with approval.
 
 Commands share recognition boundaries and literal-context guards; see

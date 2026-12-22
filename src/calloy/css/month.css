@@ -1,0 +1,116 @@
+/* month.css — the month grid (spec §5.3). */
+.ntcal-month {
+  border: 1px solid var(--ntcal-border);
+  border-radius: var(--ntcal-radius);
+  overflow: hidden;
+  background: var(--ntcal-surface);
+}
+
+/* The weekday bar and each week's seven day cells share one column template. */
+.ntcal-month-head,
+.ntcal-month-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.ntcal-month-head {
+  background: var(--ntcal-surface-2);
+  border-bottom: 1px solid var(--ntcal-border);
+}
+.ntcal-colhead {
+  padding: 6px 8px;
+  font-weight: 600;
+  font-size: 0.8125rem;
+  color: var(--ntcal-text-2);
+}
+
+/* §6.5/§5.3: the week's grid holds its seven day cells and nothing else. A week WITH multi-day
+   events gives its top band to the ribbons (--ntcal-week-pad, set per week by view-month.js);
+   a ribbon-free week pads nothing — there is no always-reserved band gap. The band lives INSIDE
+   each day cell's own padding (not the week's), so the empty space beside a ribbon still belongs
+   to its day cell and a click there creates an event on that day (spec §6.1, A-10). The cell's
+   min-height includes the band, so every row keeps the same total height. */
+.ntcal-month-week {
+  border-top: 1px solid var(--ntcal-line);
+  position: relative;
+}
+/* §11.6#33: `:first-of-type` never matches here — `.ntcal-month-head` is a `<div>`
+   preceding the `<div>` week rows (view-month.js), so the first div of that type is
+   the head. The adjacent-sibling form matches exactly the first week row, which is
+   the one that sits directly under the head (the head already carries a border-bottom). */
+.ntcal-month-head + .ntcal-month-week { border-top: 0; }
+
+/* '+n more' (chip overflow). */
+.ntcal-more {
+  font-size: 0.6875rem;
+  color: var(--ntcal-text-2);
+  padding: 0 6px;
+  text-align: left;
+}
+
+.ntcal-cell {
+  border-left: 1px solid var(--ntcal-line);
+  border-top: 1px solid var(--ntcal-line);
+  min-height: var(--ntcal-month-cell-min-height);
+  padding: calc(var(--ntcal-week-pad, 0px) + 2px) 4px 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ntcal-cell--firstcol { border-left: 0; }
+
+.ntcal-cell--outside { background: color-mix(in oklab, var(--ntcal-surface-2) 60%, transparent); }
+.ntcal-cell--outside .ntcal-daynum { color: var(--ntcal-text-3); }
+/* Frozen (out-of-term) days dim their CONTENTS — never a ribbon hosted by the cell: a ribbon is
+   one button spanning the week row from its first covered day, so whole-cell opacity would dim
+   the in-term part of a span that crosses the term boundary based on the host day's status. */
+.ntcal-cell--frozen > :not(.ntcal-ribbon) { opacity: 0.55; }
+.ntcal-cell--today { background: color-mix(in oklab, var(--ntcal-accent) 8%, transparent); }
+
+.ntcal-daynum {
+  align-self: flex-start;
+  min-width: 22px;
+  min-height: 22px;
+  padding: 0 4px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ntcal-text-2);
+}
+.ntcal-cell--today .ntcal-daynum {
+  background: var(--ntcal-accent);
+  color: var(--ntcal-surface);
+}
+
+.ntcal-chips { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ntcal-chip { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.ntcal-chip-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ntcal-chip-time { flex: 0 0 auto; color: var(--ntcal-text-2); font-size: 0.6875rem; }
+.ntcal-chip--task { border-left-style: dashed; }
+
+/* Multi-day ribbons (spec §5.3): one continuous segment per week row, one title per weekly
+   segment, « / » marking a span that runs off the row's edge. Positioned against the week row
+   (position:relative) from inside the first covered day's cell; left/width/top come inline from
+   plan geometry. The palette follows the same theme-aware convention as the chips: the
+   [data-color] `--c` variable from grid.css mixed against the theme surface (§9.3, §11.6#32). */
+.ntcal-ribbon {
+  --c: var(--ntcal-default-color);
+  position: absolute;
+  height: var(--ntcal-ribbon-height, 16px);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 1;
+  text-align: left;
+  overflow: hidden;
+  white-space: nowrap;
+  border-radius: 3px;
+  background: color-mix(in oklab, var(--c) 22%, var(--ntcal-surface));
+  border: 1px solid color-mix(in oklab, var(--c) 45%, transparent);
+  color: var(--ntcal-text-1);
+}
+.ntcal-ribbon-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+

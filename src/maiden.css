@@ -186,3 +186,7 @@ html.lightmarkdown-page-fullscreen { overflow: hidden; }
 .lightmarkdown-native .lightmarkdown-paint { visibility: hidden; }
 .lightmetal.lightmarkdown-composing .lightmarkdown-input,
 .lightmetal.lightmarkdown-native .lightmarkdown-input { color: var(--lightmetal-color); }
+
+/* The Markdown image picker uses the shared insertion-popover surface. */
+.lightmarkdown .lightmarkdown-image-popover [role="alert"] { overflow-wrap: anywhere; }
+.lightmarkdown .lightmarkdown-image-popover [role="status"] { margin: 10px 0 0; }

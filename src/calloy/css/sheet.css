@@ -1,0 +1,1149 @@
+/* sheet.css — create/edit/category sheet (spec §6.2).
+   Centred popover when the container is 600px or wider, full-screen compact editor below it —
+   the sheet measures its own container (sheet.js), independent of the view's `.ntcal--narrow`
+   class. Colour comes from the host's tokens via the --ntcal-* fallbacks in tokens.css; the
+   sheet never sets a font family. */
+
+.ntcal-sheet-layer {
+  position: absolute;
+  inset: 0;
+  z-index: var(--ntcal-z-sheet);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 16px;
+}
+
+.ntcal-sheet-layer[hidden] {
+  display: none;
+}
+
+.ntcal-sheet-backdrop {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--ntcal-text-1, #1b1b1b) 32%, transparent);
+}
+
+.ntcal-sheet {
+  position: sticky;
+  top: 16px;
+  z-index: 1;
+  width: min(660px, 100%);
+  max-height: calc(100% - 32px);
+  max-height: calc(100dvh - 32px);
+  /* The header and the action row stay fixed; only the body scrolls (§6.2). */
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--ntcal-radius, 12px);
+  background: var(--ntcal-surface, #fff);
+  color: var(--ntcal-text-1, #1b1b1b);
+  box-shadow: var(--ntcal-shadow, 0 12px 32px rgb(0 0 0 / 22%));
+}
+
+.ntcal-sheet-title {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.ntcal-sheet-header {
+  flex: 0 0 auto;
+}
+
+.ntcal-sheet-body {
+  display: flex;
+  flex-direction: column;
+  /* 16px between sections (§6.2.1); related fields inside a section space 8px. */
+  gap: 16px;
+  /* Only the body scrolls: the title, the action row and the error slot stay pinned (§6.2). */
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  /* The body is the sheet's scroll container, and a scroll container clips at its padding box:
+     a focused full-width field's ring (2px outline + 2px offset, base rule below) was cut off at
+     both sides — the Title field, focused on open, was the worst case. 4px of padding gives the
+     ring room; the equal negative margin keeps the border box and every pixel of content exactly
+     where they were, so the sheet's rhythm and the header/footer alignment are untouched. */
+  padding: 4px;
+  margin: -4px;
+}
+
+.ntcal-sheet-footer {
+  flex: 0 0 auto;
+}
+
+/* §6.2 compact: Delete moves into the scrollable body — a subdued destructive action under the
+   form (§6.2.1). The slot is hidden in wide mode (the button leads the footer row instead) and
+   while a prompt owns the action row. One Delete button exists at a time; sheet.js decides it
+   home. */
+.ntcal-sheet-delete-slot {
+  display: flex;
+  padding-top: 4px;
+}
+
+.ntcal-sheet-delete-slot[hidden] {
+  display: none;
+}
+
+.ntcal-sheet-delete-slot .ntcal-btn {
+  width: 100%;
+  background: transparent;
+  color: var(--ntcal-danger, #9b2c2c);
+  border-color: color-mix(in srgb, var(--ntcal-danger, #9b2c2c) 35%, var(--ntcal-border, #d4d4d4));
+}
+
+/* §6.2.1: the note beside the scope chooser — the series-level repeat controls hide while
+   "This occurrence" is chosen, and this says why. */
+.ntcal-sheet-scope-note {
+  margin: 4px 0 0;
+  font-size: 0.8125rem;
+  color: var(--ntcal-text-2, #5f5f5a);
+}
+
+.ntcal-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ntcal-field[hidden] {
+  display: none;
+}
+
+.ntcal-field-label {
+  font-size: 0.8125rem;
+  color: var(--ntcal-text-2, #5f5f5a);
+}
+
+.ntcal-input {
+  font: inherit;
+  color: inherit;
+  padding: 6px 8px;
+  border: 1px solid var(--ntcal-border, #d4d4d4);
+  border-radius: 8px;
+  background: var(--ntcal-surface, #fff);
+  min-height: 36px;
+}
+
+.ntcal-input:focus-visible,
+.ntcal-sheet button:focus-visible {
+  outline: var(--ntcal-focus-ring, 2px solid var(--ntcal-accent, #2f5d50));
+  outline-offset: 2px;
+}
+
+.ntcal-checkbox {
+  width: 20px;
+  height: 20px;
+}
+
+/* The repeat fieldset keeps its semantics (a `fieldset`+`legend` group named "Repeat") and its
+   inner rhythm, but no surrounding box: the border, its radius and the surrounding padding are
+   gone — the legend heading and the fields' own chrome carry the structure. `border: 0` and
+   `padding: 0` must stay explicit or the UA's fieldset defaults come back. */
+.ntcal-sheet-repeat {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ntcal-sheet-repeat legend {
+  /* No border to clear any more, so the heading no longer needs the side padding. */
+  padding: 0;
+  font-size: 0.8125rem;
+  color: var(--ntcal-text-2, #5f5f5a);
+}
+
+.ntcal-sheet-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ntcal-sheet-days[hidden] {
+  display: none;
+}
+
+.ntcal-sheet-day {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.8125rem;
+  /* §6.2.1: compact weekday toggle chips — the native checkbox stays in the a11y tree. */
+  padding: 6px 10px;
+  border: 1px solid var(--ntcal-border, #d4d4d4);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.ntcal-sheet-day:has(input:checked) {
+  background: color-mix(in srgb, var(--ntcal-accent, #2563eb) 14%, var(--ntcal-surface, #fff));
+  border-color: var(--ntcal-accent, #2563eb);
+  font-weight: 600;
+}
+
+.ntcal-sheet-day:has(input:focus-visible) {
+  outline: var(--ntcal-focus-ring, 2px solid var(--ntcal-accent, #2f5d50));
+  outline-offset: 2px;
+}
+
+/* Scope choice for recurring items (§6.2): a radiogroup of segmented radios at the top of the
+   form. No visible "Apply to" label and no surrounding box — the two segment captions are the
+   visual context, so the joined segments simply sit centred. No column gap: the segments are one
+   segmented control and join edge to edge (the last segment's -1px margin overlaps the shared
+   border); the 4px row gap separates a wrapped second segment from the first, and each wrapped
+   line stays centred on narrow screens. `hidden` stays honoured by base.css's `.ntcal [hidden]`
+   rule even though `display` is set here (the row hides while Repeats is off). */
+
+.ntcal-sheet-scope {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 0;
+}
+
+.ntcal-sheet-scope-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.ntcal-sheet-errors {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ntcal-error {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--ntcal-danger, #b42318);
+}
+
+.ntcal-warning {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--ntcal-warning, #8a5a00);
+}
+
+/* §4.4: the DST gap/fold note under the time fields it explains (review #16) — the same voice
+   as save warnings, but it describes the value on screen, not a failed save. */
+.ntcal-sheet-dst-note {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--ntcal-warning, #8a5a00);
+}
+
+.ntcal-sheet-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  border-top: 1px solid var(--ntcal-border, #d4d4d4);
+  padding-top: 12px;
+}
+
+.ntcal-sheet-prompt {
+  margin-right: auto;
+  font-size: 0.875rem;
+}
+
+/* Category sub-forms (§10.7): the "New category" page, the "Manage categories" list and its
+   edit panel. The list is a real <ul>/<li> for assistive tech, so the UA bullets and padding
+   are stripped back to the sheet's own rhythm; `hidden` stays honoured by base.css's
+   `.ntcal [hidden]` rule even where `display` is set here. */
+
+.ntcal-sheet-subhead {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.ntcal-sheet-subactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ntcal-sheet-catlist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ntcal-sheet-catrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* The manage-list colour dot: decorative (aria-hidden), tinted from the palette tokens —
+   `data-color` on the dot supplies `--c` via grid.css, so no raw colour value is inlined. An
+   unknown or neutral colour leaves `--c` unset: the dot renders as a safe hollow circle. */
+.ntcal-sheet-catdot {
+  flex: 0 0 auto;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid var(--ntcal-border, #d4d4d4);
+  background: var(--c, transparent);
+}
+
+/* Visually hidden but readable by assistive tech (the colour word in the manage list). */
+.ntcal-sheet-vh {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.ntcal-sheet-catname {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.875rem;
+}
+
+/* The manage-categories footer row: Done sits at the bottom left of the manage content, its own
+   line apart from the list and the add action. */
+.ntcal-sheet-manage-actions {
+  display: flex;
+  justify-content: flex-start;
+}
+
+/* The decorative + on "New category…": decoration only (aria-hidden), no layout effect on the
+   button's 44px touch target — the button lays out its children as an inline-flex row. */
+.ntcal-sheet-manage-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ntcal-sheet-manage-add-icon {
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* Row buttons never break mid-label; the row wraps as a whole instead. */
+.ntcal-sheet-catrow .ntcal-btn {
+  white-space: nowrap;
+}
+
+.ntcal-sheet-catedit {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* The fallback matches tokens.css and the other two reads of --ntcal-accent here;
+   it used to be a blue that appears nowhere else in the bundle. */
+.ntcal-btn--primary {
+  background: var(--ntcal-accent, #2f5d50);
+  border-color: var(--ntcal-accent, #2f5d50);
+  color: var(--ntcal-on-accent, #ffffff);
+}
+
+/* Header actions, coloured by meaning (§6.2.1): Save keeps the accent fill (mint), Cancel stays
+   the neutral default, Revert is accent-outlined — distinct from Cancel but not destructive —
+   and Delete/Confirm-delete/Discard are the only danger-styled actions. Every read goes through
+   a token with a fallback, so both themes stay legible and the host's dark palette decides the
+   actual hues. These rules import AFTER toolbar.css's neutral `.ntcal-btn` base (calendar.css
+   orders them that way on purpose): at equal specificity the later file would otherwise win,
+   which is exactly how every sheet button once read as plain neutral in the demo. */
+.ntcal-sheet-revert {
+  color: var(--ntcal-accent, #2f5d50);
+  border-color: color-mix(in srgb, var(--ntcal-accent, #2f5d50) 45%, var(--ntcal-border, #d4d4d4));
+}
+
+.ntcal-sheet-revert:hover {
+  background: color-mix(in srgb, var(--ntcal-accent, #2f5d50) 8%, var(--ntcal-surface, #fff));
+}
+
+.ntcal-sheet-footer .ntcal-sheet-delete,
+.ntcal-sheet-delete-confirm,
+.ntcal-sheet-discard {
+  color: var(--ntcal-danger, #9b2c2c);
+  border-color: color-mix(in srgb, var(--ntcal-danger, #9b2c2c) 35%, var(--ntcal-border, #d4d4d4));
+}
+
+.ntcal-sheet-footer .ntcal-sheet-delete:hover,
+.ntcal-sheet-delete-confirm:hover,
+.ntcal-sheet-discard:hover {
+  background: color-mix(in srgb, var(--ntcal-danger, #9b2c2c) 8%, var(--ntcal-surface, #fff));
+}
+
+/* Hover feedback for the two neutral-tinted buttons the base does not give one (the toolbar's
+   own buttons keep the toolbar's look; only the sheet's action row tints). */
+.ntcal-sheet-cancel:hover,
+.ntcal-sheet-keep:hover {
+  background: var(--ntcal-surface-2, #f6f6f4);
+}
+
+.ntcal-btn--primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ntcal-on-accent, #fff) 12%, var(--ntcal-accent, #2f5d50));
+}
+
+/* A disabled primary stays recognisable as the primary action but steps back: muted text and
+   border, no fill claims. (The sheet hides Save rather than disabling it today; this covers the
+   host-facing `.ntcal-btn--primary` anywhere else — the ICS commit button included.) */
+.ntcal-btn--primary:disabled {
+  color: var(--ntcal-text-3, #8a8a84);
+  background: var(--ntcal-surface-2, #f6f6f4);
+  border-color: var(--ntcal-border, #d4d4d4);
+  cursor: default;
+}
+
+/* §6.2 compact layout: the sheet is a full-screen editor. The layer stays inside the component
+   root (§9.1), but the sheet and its backdrop are pinned to the *viewport*. The layer is
+   `inset: 0` on `.ntcal`, which is as tall as its content — in Agenda on a phone that is several
+   screens — so an absolutely-positioned sheet sits off-screen. Fixed positioning keeps it in
+   view and still inside the layer's stacking context (the layer carries the z-index). sheet.js
+   adds `.ntcal-sheet-layer--compact` / `.ntcal-sheet--compact` when the container measures
+   below 600px — its own breakpoint, not the view's `.ntcal--narrow` (760px). */
+.ntcal-sheet-layer--compact {
+  align-items: stretch;
+  padding: 0;
+}
+
+.ntcal-sheet-layer--compact .ntcal-sheet-backdrop {
+  position: fixed;
+}
+
+.ntcal-sheet--compact {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100vh;
+  height: 100dvh;
+  max-height: none;
+  border-radius: 0;
+  /* 12–16px horizontal padding with the safe areas (§6.2.1 mobile). */
+  padding: 12px max(16px, env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  overflow: hidden;
+}
+
+/* The header is the top bar in compact: ONE row — the title and the Cancel / Save actions share
+   it (sheet.js moves the action row inside the header; CSS puts them side by side), pinned while
+   only the body scrolls. A bottom-anchored row would sit under the on-screen keyboard the moment
+   a text field takes focus. The divider sits under the row, between it and the form; Delete waits
+   at the end of the scrolling body. On a very narrow container (or while a confirm prompt owns
+   the row) the actions wrap under the title as a whole instead of squeezing it. */
+.ntcal-sheet--compact .ntcal-sheet-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  flex: 0 0 auto;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--ntcal-border, #d4d4d4);
+}
+
+/* The title yields the row to the actions: it truncates rather than pushing Cancel / Save out
+   of the bar. The dialog is still named by the full text via aria-labelledby. */
+.ntcal-sheet--compact .ntcal-sheet-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ntcal-sheet--compact .ntcal-sheet-footer {
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+}
+
+.ntcal-sheet--compact .ntcal-sheet-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ntcal-sheet {
+    animation: ntcal-sheet-in 120ms ease-out;
+  }
+
+  @keyframes ntcal-sheet-in {
+    from { transform: translateY(4px); opacity: 0; }
+    to { transform: none; opacity: 1; }
+  }
+}
+
+/* --- §6.2.1: compact field layouts ---------------------------------------------------------- */
+
+/* Related fields sit side by side where space permits: category + color, and the schedule's
+   date/time pairs (start date + start time on one row, end date + end time on the next).
+   `auto-fit` with a 240px floor collapses to a single column on a 320px phone — no horizontal
+   overflow, no clipped controls. 8px between related fields (§6.2.1). */
+.ntcal-sheet-pair,
+.ntcal-sheet-schedule {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 8px;
+  align-items: start;
+}
+
+.ntcal-sheet-pair .ntcal-field,
+.ntcal-sheet-schedule .ntcal-field {
+  min-width: 0;
+}
+
+/* The color row (§6.2.1): label above, then the trigger button — the only permanently visible
+   part of the field. The label-to-control gap is the field's own 4px, like every other field:
+   an extra margin here used to push the trigger 6px below the neighbouring Category select.
+   The swatch grid itself lives in the fixed-position popover below, opened by a press on the
+   trigger. The dots take their color from the palette tokens (grid.css `[data-color] { --c }`),
+   so the palette is never duplicated here. */
+
+/* The trigger wears the sheet's input styling (same height/radius/border, chevron like the time
+   field's) so it reads as part of the form; the current dot and name sit inside it. */
+.ntcal-color-trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 28px 6px 10px;
+  border: 1px solid var(--ntcal-border, #d4d4d4);
+  border-radius: var(--ntcal-radius, 8px);
+  background: var(--ntcal-surface, #ffffff) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%235f5f5a' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 10px center;
+  color: var(--ntcal-text-1, #1f1f1c);
+  font: inherit;
+  font-size: 0.9375rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ntcal-sheet--compact .ntcal-color-trigger {
+  min-height: var(--ntcal-hit, 44px);
+  font-size: 16px; /* no iOS zoom-on-focus, same as every compact input */
+}
+
+/* --ntcal-focus-ring is a full outline shorthand (tokens.css) — use it as-is; a prefixed
+   "2px solid" makes the value invalid and the focus ring disappears entirely. */
+.ntcal-color-trigger:focus-visible {
+  outline: var(--ntcal-focus-ring, 2px solid var(--ntcal-accent, #2f5d50));
+  outline-offset: 2px;
+}
+
+.ntcal-color-trigger-dot {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+
+.ntcal-color-trigger-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The popover frame: fixed, placed from computed geometry by sheet.js (the one inline style
+   §9.5 allows), inside the sheet's stacking context like the time popup. */
+.ntcal-sheet-swatch-pop {
+  position: fixed;
+  z-index: calc(var(--ntcal-z-sheet, 40) + 1);
+  box-sizing: border-box;
+  padding: 8px;
+  background: var(--ntcal-surface, #ffffff);
+  border: 1px solid var(--ntcal-border, #d8d8d4);
+  border-radius: var(--ntcal-radius, 6px);
+  box-shadow: var(--ntcal-shadow, 0 1px 2px rgba(0, 0, 0, 0.14));
+  color: var(--ntcal-text-1, #1f1f1c);
+}
+
+.ntcal-sheet-swatch-pop[hidden] {
+  display: none;
+}
+
+/* The swatch grid: 44px touch targets (the compact floor everywhere), wrapping as needed. The
+   radio stays focusable but invisible; selection reads as a heavy ring and focus as an outline —
+   never by color alone. */
+.ntcal-sheet-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+
+.ntcal-swatch-opt {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--ntcal-hit, 44px);
+  height: var(--ntcal-hit, 44px);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.ntcal-swatch-radio {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.ntcal-swatch-radio:focus {
+  outline: none;
+}
+
+.ntcal-swatch-dot {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid var(--ntcal-border, #d4d4d4);
+  background: var(--c, transparent);
+  pointer-events: none;
+}
+
+/* "Default" — the empty value: hollow and dashed, distinct by shape, never by color alone. */
+.ntcal-swatch-dot--default {
+  background: transparent;
+  border: 2px dashed var(--ntcal-text-3, #8a8a85);
+}
+
+.ntcal-swatch-opt:has(input:checked) .ntcal-swatch-dot {
+  box-shadow:
+    0 0 0 2px var(--ntcal-surface, #ffffff),
+    0 0 0 4px var(--ntcal-text-1, #1f1f1c);
+}
+
+.ntcal-swatch-opt:has(input:focus-visible) {
+  outline: var(--ntcal-focus-ring, 2px solid var(--ntcal-accent, #2f5d50));
+  outline-offset: 2px;
+}
+
+/* The option name rides visually hidden inside the label — the radio's accessible name. */
+.ntcal-swatch-name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* The category select wears a faint tint of the selected category's own color (sheet.js sets
+   `data-color` on change; grid.css's `[data-color] { --c }` supplies the color). The tint follows
+   the category — never the item's color override — and falls back to the neutral surface when the
+   category has none. 14% keeps the text contrast untouched in both themes. */
+.ntcal-sheet-category[data-color] {
+  background: color-mix(in srgb, var(--c) 14%, var(--ntcal-surface, #ffffff));
+}
+
+/* The schedule block: a small semibold uppercase muted heading with All day alongside it, and
+   the duration/timezone readout spanning the grid below the fields. */
+.ntcal-sheet-schedule-head {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* The task schedule has no scheduleHead wrapper (a task has no All day beside the heading), so
+   its heading is a direct grid child — which used to claim the first cell and push Due date to
+   the right column and Due time to the next row. Span it: the two due fields share the first
+   field row where the width permits (the same pairing the event branch's spanning head already
+   gives Start/End) and stack in one column when the container is too narrow — `auto-fit`
+   decides, no media query, no clipping. */
+.ntcal-sheet-schedule > .ntcal-sheet-heading {
+  grid-column: 1 / -1;
+}
+
+.ntcal-sheet-heading {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ntcal-text-2, #5f5f5a);
+}
+
+.ntcal-sheet-dst-note,
+.ntcal-sheet-duration {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.ntcal-sheet-duration {
+  font-size: 0.8125rem;
+  color: var(--ntcal-text-2, #5f5f5a);
+}
+
+/* §6.2.1: the description is two lines and vertically expandable, never a fixed box. */
+.ntcal-sheet-textarea {
+  resize: vertical;
+  min-height: 2.6em;
+}
+
+/* Section headings are small, semibold, uppercase and muted (§6.2.1) — the repeat fieldset's
+   legend joins the same rhythm. */
+.ntcal-sheet-repeat legend {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-weight: 600;
+}
+
+/* §6.2.1: a segmented scope control backed by the native radios — segments join edge to edge,
+   the checked segment takes the accent. The inputs stay in the a11y tree and the Tab ring;
+   `:has` is presentation-only enhancement. */
+.ntcal-sheet-scope-option {
+  padding: 6px 12px;
+  border: 1px solid var(--ntcal-border, #d4d4d4);
+  background: var(--ntcal-surface, #fff);
+}
+
+.ntcal-sheet-scope-option:first-of-type {
+  border-radius: 8px 0 0 8px;
+}
+
+.ntcal-sheet-scope-option:last-of-type {
+  border-radius: 0 8px 8px 0;
+  margin-left: -1px;
+}
+
+.ntcal-sheet-scope-option:has(input:checked) {
+  background: color-mix(in srgb, var(--ntcal-accent, #2563eb) 12%, var(--ntcal-surface, #fff));
+  border-color: var(--ntcal-accent, #2563eb);
+  font-weight: 600;
+  /* The segments overlap by 1px (the last one's -1px margin), so a neighbour's border would
+     otherwise paint over the checked segment's accent border — the selected "This occurrence"
+     lost its right edge. Raising the checked segment keeps the join seamless and the selected
+     outline complete on every side, in both themes (the accent is a token). */
+  position: relative;
+  z-index: 1;
+}
+
+.ntcal-sheet-scope-option:has(input:focus-visible) {
+  outline: var(--ntcal-focus-ring, 2px solid var(--ntcal-accent, #2f5d50));
+  outline-offset: 2px;
+}
+
+/* §6.2.1 mobile: 16px input text (no iOS zoom), 44×44px minimum interactive targets, and
+   nothing that can overflow horizontally. */
+.ntcal-sheet--compact .ntcal-input {
+  font-size: 16px;
+  max-width: 100%;
+}
+
+.ntcal-sheet--compact .ntcal-input,
+.ntcal-sheet--compact .ntcal-sheet-footer .ntcal-btn,
+.ntcal-sheet--compact .ntcal-sheet-delete-slot .ntcal-btn,
+.ntcal-sheet--compact .ntcal-sheet-day {
+  min-height: var(--ntcal-hit, 44px);
+}
+
+.ntcal-sheet--compact .ntcal-sheet-day {
+  align-items: center;
+}
+
+.ntcal-sheet--compact .ntcal-checkbox {
+  width: 24px;
+  height: 24px;
+}
+
+/* --- §6.2.1 compact density: pairs, scope and schedule on a phone --------------------------------
+   The shared grids floor a column at 240px (wide popover rhythm), which collapses everything to
+   one stacked column on a phone. In compact the floor drops to 150px: date + time (and category
+   + color) pair onto one row whenever the container fits two ~150px columns (~310px of content),
+   and an exceptionally narrow container (a 320px phone: ~288px of content) still falls back to a
+   single column — `auto-fit` decides, no media query, no clipping. */
+.ntcal-sheet--compact .ntcal-sheet-pair,
+.ntcal-sheet--compact .ntcal-sheet-schedule {
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+}
+
+/* Native date/time inputs carry a large intrinsic width (iOS especially); inside a paired grid
+   column they must yield to the track instead of forcing it wider (overlap) or overflowing
+   (clipping). The field wrapper is already `min-width: 0`; the input follows the column. */
+.ntcal-sheet--compact .ntcal-sheet-pair .ntcal-input,
+.ntcal-sheet--compact .ntcal-sheet-schedule .ntcal-input {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Compact pair rows must read as one line: the Category <select> and the color trigger sit side
+   by side at equal 44px height. A native <select> carries an intrinsic height (~46px on WebKit)
+   that `min-height` alone does not cap, so the height is explicit — and the trigger matches it.
+   Scoped to the compact pair grid; every other form (manage/new-category, desktop) keeps its
+   own sizing. */
+.ntcal-sheet--compact .ntcal-sheet-pair select.ntcal-input,
+.ntcal-sheet--compact .ntcal-sheet-pair .ntcal-color-trigger {
+  height: var(--ntcal-hit, 44px);
+}
+
+/* iOS Safari: the native date editor carries its own internal UI (picker chrome, its own
+   line-height) that ignores CSS sizing — side by side in a grid it renders wider than its track
+   (overlapping the neighbour) and a few pixels taller (misaligned row). Cap the box at the 44px
+   target, normalise the line-height with every other input, and clip anything the internal UI
+   still pushes past the box, so the input can never draw over its neighbour. Real-device Safari
+   behaviour; desktop WebKit/Chromium render these inputs to spec and are unaffected. (The time
+   fields no longer use a native editor — §6.3's custom picker is a text input on every device.) */
+.ntcal-sheet--compact .ntcal-sheet-schedule input[type="date"] {
+  height: var(--ntcal-hit, 44px);
+  line-height: 1.25;
+  overflow: hidden;
+}
+
+/* On a coarse-pointer device, drop the native date field's intrinsic appearance so the box
+   honours the grid track. The native calendar still opens on tap; a fine-pointer browser (a
+   narrow desktop window) keeps the native field with its calendar indicator. */
+@media (pointer: coarse) {
+  .ntcal-sheet--compact .ntcal-sheet-schedule input[type="date"] {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+}
+
+/* All day sits inline with the Schedule heading — label beside its checkbox, vertically centred
+   on the heading, with a 44px-tall row so the labelled checkbox keeps a comfortable touch
+   target (the whole label toggles it via `for`). */
+.ntcal-sheet--compact .ntcal-sheet-schedule-head .ntcal-field {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--ntcal-hit, 44px);
+}
+
+/* The scope chooser (§6.2) needs no compact override: the base rule already centres the joined
+   segments (44px minimum targets per segment) with a 4px row gap. On a container too narrow for
+   both segments together the second one wraps as a whole — the graceful fallback, no clipping. */
+
+/* The segments' wrapper (sheet.js buildScopeChooser). Wide: `display: contents` — the box
+   vanishes and the segments join the scope's own flex row. Compact: a full-width row that
+   CENTRES the joined segments as a group, and wraps the second segment as a whole — each wrapped
+   line stays centred — when the container is too narrow for both. */
+.ntcal-sheet-scope-options {
+  display: contents;
+}
+
+.ntcal-sheet--compact .ntcal-sheet-scope-options {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 0;
+}
+
+.ntcal-sheet--compact .ntcal-sheet-scope-option {
+  min-height: var(--ntcal-hit, 44px);
+  padding: 6px 10px;
+}
+
+/* --- §6.3 custom time picker: text input + slot-grid listbox on every device --------------------
+   The field keeps the shared input styling (44px target, paired grid tracks); a chevron marks the
+   field as a picker, and `inputmode="none"` (set in the markup) keeps the soft keyboard away on
+   touch — the popup's "Type a time…" button is the deliberate way back to typing. The popup is
+   fixed-position under the input from computed geometry (the one inline style §9.5 allows),
+   inside the sheet's stacking context. Options are never focusable: the active row is tracked
+   with aria-activedescendant, so the sheet's Tab trap never sees it. */
+.ntcal-time-input {
+  padding-right: 28px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%235f5f5a' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  cursor: pointer;
+}
+
+.ntcal-time-input:disabled {
+  background-image: none;
+  cursor: default;
+}
+
+/* The popup wrapper carries the fixed position, the frame and the type button; the list scrolls
+   inside it (its max-height is set inline from computed geometry, so the button stays visible). */
+.ntcal-time-pop {
+  position: fixed;
+  z-index: calc(var(--ntcal-z-sheet, 40) + 1);
+  background: var(--ntcal-surface, #ffffff);
+  border: 1px solid var(--ntcal-border, #d8d8d4);
+  border-radius: var(--ntcal-radius, 6px);
+  box-shadow: var(--ntcal-shadow, 0 1px 2px rgba(0, 0, 0, 0.14));
+  color: var(--ntcal-text-1, #1b1b1a);
+  font-size: 0.9375rem;
+  overflow: hidden;
+}
+
+.ntcal-time-list {
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* The deliberate off-grid edit mechanism: a real 44px button under the list. `tabindex="-1"`
+   (set in the markup) keeps it out of the sheet's Tab ring — Tab closes the list anyway — while
+   touch and screen-reader access keep working. */
+.ntcal-time-typebtn {
+  display: block;
+  width: 100%;
+  min-height: var(--ntcal-hit, 44px);
+  padding: 6px 12px;
+  border: 0;
+  border-top: 1px solid var(--ntcal-border, #d8d8d4);
+  background: var(--ntcal-surface-2, #f4f4f1);
+  color: var(--ntcal-text-2, #5f5f5a);
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Pressed state: a shade *toward --ntcal-text-1* from the resting surface-2, so it deepens in
+   the light theme and lightens in the dark one. --ntcal-surface-3 does not exist as a token and
+   its old light fallback (#e9e9e4) flashed a light-gray plate under a dark-theme press. */
+.ntcal-time-typebtn:active {
+  background: color-mix(in srgb, var(--ntcal-text-1, #1f1f1c) 8%, var(--ntcal-surface-2, #f4f4f1));
+}
+
+.ntcal-time-opt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: var(--ntcal-hit, 44px);
+  padding: 6px 12px;
+  cursor: pointer;
+}
+
+/* The active row is the keyboard/touch-highlight row (aria-selected mirrors it for AT). */
+.ntcal-time-opt.is-active {
+  background: var(--ntcal-surface-2, #f6f6f4);
+  box-shadow: inset 2px 0 0 var(--ntcal-accent, #2f5d50);
+}
+
+.ntcal-time-opt-note {
+  font-size: 0.8125rem;
+  color: var(--ntcal-text-2, #5f5f5a);
+  white-space: nowrap;
+}
+
+.ntcal-time-empty {
+  padding: 10px 12px;
+  color: var(--ntcal-text-2, #5f5f5a);
+  font-size: 0.875rem;
+}
+
+/* ---- Time-zone picker (plan §6.6) ----------------------------------------------------------
+   One chooser serves the item sheet's zone page and the calendar-zone sheet; rows are 44px
+   touch targets everywhere, and the list scrolls internally so a 400-zone runtime never grows
+   the page. */
+.ntcal-zone-chooser { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.ntcal-zone-current {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--ntcal-text-2);
+  overflow-wrap: anywhere;
+}
+.ntcal-zone-current strong { color: var(--ntcal-text-1); font-weight: 600; }
+.ntcal-zone-current-label { font-size: 0.8125rem; }
+.ntcal-zone-search { width: 100%; }
+.ntcal-zone-list {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--ntcal-border);
+  border-radius: var(--ntcal-radius);
+  background: var(--ntcal-surface);
+  max-height: 264px; /* ~6 × 44px rows, then it scrolls — the page never grows with the list */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.ntcal-zone-list[hidden] { display: none; }
+.ntcal-zone-opt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: var(--ntcal-hit, 44px);
+  padding: 6px 12px;
+  border-radius: var(--ntcal-radius);
+  cursor: pointer;
+}
+.ntcal-zone-opt-name { overflow-wrap: anywhere; }
+.ntcal-zone-opt-label { flex: none; font-size: 0.8125rem; color: var(--ntcal-text-2); }
+.ntcal-zone-opt.is-active {
+  background: var(--ntcal-surface-2);
+  outline: var(--ntcal-focus-ring);
+  outline-offset: -2px;
+}
+.ntcal-zone-opt.is-current .ntcal-zone-opt-name { font-weight: 600; }
+.ntcal-zone-empty { padding: 12px; font-size: 0.875rem; color: var(--ntcal-text-2); }
+
+/* The item sheet's zone link + helper (T-12/T-13), under the schedule fields. */
+.ntcal-sheet-zone-field { gap: 4px; }
+.ntcal-sheet-zone-link {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  min-height: var(--ntcal-hit, 44px);
+  padding: 6px 12px;
+  text-align: left;
+  background: var(--ntcal-surface);
+  border: 1px solid var(--ntcal-border);
+  border-radius: var(--ntcal-radius);
+  color: var(--ntcal-text-1);
+  cursor: pointer;
+}
+.ntcal-sheet-zone-link:hover { background: var(--ntcal-surface-2); }
+.ntcal-sheet-zone-link:focus-visible { outline: var(--ntcal-focus-ring); outline-offset: 2px; }
+.ntcal-sheet-zone-name { overflow-wrap: anywhere; }
+.ntcal-sheet-zone-helper {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--ntcal-text-2);
+  overflow-wrap: anywhere;
+}
+
+/* The zone sub-form (plan §6.6): a page inside the sheet, like the category sub-forms. */
+.ntcal-sheet-zonepage { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.ntcal-sheet-zone-hint { margin: 0; font-size: 0.8125rem; color: var(--ntcal-text-2); }
+
+/* §6.2.2 quick create: the create sheet opens minimal — Title, the Event | Task chooser and the
+   schedule — and this button reveals the rest (category, color, zone, repeat, description).
+   The wrapper is only ever hidden, never rebuilt, so expanding or collapsing loses nothing; a
+   failed save reveals it before focusing the offending field (sheet.js focusField). Token
+   colors keep it legible in both themes; the dashed border reads "optional" without borrowing
+   the destructive red, and the label + aria-expanded carry the state to screen readers. */
+.ntcal-sheet-more {
+  width: 100%;
+  min-height: 36px;
+  margin-top: 4px;
+  /* Purposeful but never primary: an accent-outlined secondary — accent text/border say "this
+     does something", the dashed border keeps the "optional / reveal more" cue and the outline
+     shape keeps it visually below the filled Save. The muted grey it replaced read as inert. */
+  color: var(--ntcal-accent, #2f5d50);
+  border-color: color-mix(in srgb, var(--ntcal-accent, #2f5d50) 45%, var(--ntcal-border, #d4d4d4));
+  background: transparent;
+  border-style: dashed;
+  cursor: pointer;
+}
+
+.ntcal-sheet-more:hover {
+  background: color-mix(in srgb, var(--ntcal-accent, #2f5d50) 8%, var(--ntcal-surface, #fff));
+}
+
+.ntcal-sheet--compact .ntcal-sheet-more {
+  min-height: var(--ntcal-hit, 44px);
+  font-size: 1rem; /* 16px: no iOS zoom-on-focus, like every other compact control */
+}
+
+/* The collapsed details wrapper: a plain block like the form it was carved out of — its fields
+   keep the exact rhythm they have on an edit sheet. [hidden] already takes it out of flow and
+   out of the Tab ring. */
+.ntcal-sheet-details {
+  min-width: 0;
+}
+
+.ntcal-sheet-nth {
+  display: flex;
+  gap: 8px;
+}
+.ntcal-sheet-nth > select { flex: 1 1 0; min-width: 0; }
+
+.ntcal-sheet-advanced {
+  margin-top: 4px;
+  border-top: 1px solid var(--ntcal-line);
+  padding-top: 8px;
+}
+.ntcal-sheet-advanced-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ntcal-text-2);
+}
+.ntcal-sheet-advanced-toggle::before {
+  content: '▸';
+  font-size: 0.75em;
+}
+.ntcal-sheet-advanced-toggle[aria-expanded="true"]::before {
+  content: '▾';
+}
+.ntcal-sheet-advanced-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+.ntcal-sheet-rdate-controls {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.ntcal-sheet-rdate-controls > input { flex: 1 1 auto; min-width: 0; }
+.ntcal-sheet-rdate-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+.ntcal-sheet-rdate-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  font-size: 0.75rem;
+  border: 1px solid var(--ntcal-border);
+  border-radius: var(--ntcal-chip-radius);
+  background: var(--ntcal-surface-2);
+}
+.ntcal-sheet-rdate-remove {
+  padding: 0 4px;
+  min-height: 0;
+  border: 0;
+  background: transparent;
+}
+.ntcal-sheet-meta-text,
+.ntcal-sheet-attendee-list {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--ntcal-text-2);
+}
+.ntcal-sheet-attendee-list {
+  padding-left: 18px;
+}

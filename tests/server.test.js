@@ -30,9 +30,12 @@ test('demo routes, MIME types, HEAD, live reads, method and path boundaries', as
       'examples/meltdown.html': '<h1>Parser</h1>', 'examples/polish.html': '<h1>Highlighter</h1>',
       'examples/skins.html': '<h1>Skins</h1>', 'examples/markdown-skins.html': '<h1>Markdown skins</h1>',
       'examples/code-blocks.js': 'const value = 1;', 'examples/POLISH.ANS': '\x1b[31mArt',
+      'examples/calloy/index.html': '<h1>CALloy</h1>',
+      'examples/calloy/fixtures/semester-2027.json': '{"format":"CALloy"}',
       'examples/images/tiny.png': Buffer.from([137, 80, 78, 71]),
       'dist/maiden.esm.js': 'export const init = () => {};', 'dist/lightmetal.css': '.lightmetal {}',
       'dist/skins/frost.css': '.lightmetal-frost {}', 'README.md': '# ligHTMetaL',
+      'llms.txt': '# ligHTMetaL', 'llms-full.txt': '# lightmetal (full)',
       'ligHTMetaL.png': Buffer.from([137, 80, 78, 71]), '.env': 'secret',
       'secret.txt': 'private', 'examples/.hidden': 'private'
     };
@@ -48,9 +51,12 @@ test('demo routes, MIME types, HEAD, live reads, method and path boundaries', as
       ...['html', 'markdown', 'markdown-iframe', 'meltdown', 'polish', 'skins', 'markdown-skins'].map(name => ['/' + name + '.html', 'examples/' + name + '.html']),
       ['/examples/', 'examples/index.html'], ['/examples/html.html', 'examples/html.html'],
       ['/examples/code-blocks.js', 'examples/code-blocks.js'], ['/examples/POLISH.ANS', 'examples/POLISH.ANS'],
+      ['/calloy/index.html', 'examples/calloy/index.html'],
+      ['/calloy/fixtures/semester-2027.json', 'examples/calloy/fixtures/semester-2027.json'],
       ['/dist/maiden.esm.js', 'dist/maiden.esm.js'], ['/maiden.esm.js', 'dist/maiden.esm.js'],
       ['/dist/lightmetal.css', 'dist/lightmetal.css'], ['/skins/frost.css', 'dist/skins/frost.css'],
       ['/README.md', 'README.md'], ['/ligHTMetaL.png', 'ligHTMetaL.png'],
+      ['/llms.txt', 'llms.txt'], ['/llms-full.txt', 'llms-full.txt'],
       ['/img/tiny.png', 'examples/images/tiny.png'], ['/examples/images/tiny.png', 'examples/images/tiny.png']
     ]) {
       const result = await request(port, route + '?cache=1');
@@ -59,7 +65,8 @@ test('demo routes, MIME types, HEAD, live reads, method and path boundaries', as
       assert.equal(result.headers['cache-control'], 'no-store');
       assert.equal(result.headers['x-content-type-options'], 'nosniff');
       const mime = file.endsWith('.html') ? 'text/html' : file.endsWith('.js') ? 'text/javascript' :
-        file.endsWith('.css') ? 'text/css' : file.endsWith('.png') ? 'image/png' : 'text/plain';
+        file.endsWith('.css') ? 'text/css' : file.endsWith('.json') ? 'application/json' :
+        file.endsWith('.png') ? 'image/png' : 'text/plain';
       assert.ok(result.headers['content-type'].startsWith(mime), route);
     }
     const head = await request(port, '/README.md', 'HEAD');

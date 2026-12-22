@@ -4,7 +4,7 @@ The adapters wrap the HTML editor and MaiDEn. They mount the existing editors,
 forward changes, expose the native instance, and destroy it on unmount. They do
 not add an editing engine or a history stack.
 
-The adapters ship as optional files in **lightmetal 0.7.0**, not as separate
+The adapters ship as optional files in **lightmetal 0.8.0**, not as separate
 packages. Installing lightmetal alone does not install React or Vue, and importing
 a core library loads neither.
 
@@ -13,13 +13,13 @@ a core library loads neither.
 For React:
 
 ```sh
-npm install lightmetal@0.7.0 react@19 react-dom@19 --ignore-scripts
+npm install lightmetal@0.8.0 react@19 react-dom@19 --ignore-scripts
 ```
 
 For Vue:
 
 ```sh
-npm install lightmetal@0.7.0 vue@^3.5.0 --ignore-scripts
+npm install lightmetal@0.8.0 vue@^3.5.0 --ignore-scripts
 ```
 
 ## Install from this checkout
@@ -175,7 +175,7 @@ const options = {
 Give `options` to `MaidenEditor`. The adapters do not load a parser, highlighter,
 stylesheet, network resource, or upload service for you. Preview stays read-only;
 task markers are clickable in the source, including the source half of split.
-Live source colors require lightmetal 0.7.0 or a later compatible release.
+Live source colors are available in this release.
 
 ## Server rendering
 
@@ -205,7 +205,7 @@ from the local npm cache, and publishes nothing. It bundles the installed
 packages with the existing esbuild and runs real Chromium/Firefox checks for
 lifecycle, parent updates, refs, native history, optional Markdown hooks, and
 server rendering/hydration. The same checks cover the runnable local demos.
-To check a specific release archive, run `npm run test:frameworks -- /path/to/lightmetal-0.7.0.tgz`.
+To check a specific release archive, run `npm run test:frameworks -- /path/to/lightmetal-0.8.0.tgz`.
 For another cached framework version, use `LM_REACT_VERSION=18.3.1` or
 `LM_VUE_VERSION=3.5.0`. Install that version in a separate temporary project first
 to populate npm's cache; the test itself never falls back to network installation.

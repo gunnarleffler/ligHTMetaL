@@ -24,6 +24,7 @@ const { ruleChecks } = require("./markdown-rules");
 const { shortcutChecks } = require("./markdown-shortcuts");
 const { stateChecks } = require("./markdown-state");
 const { imageChecks } = require("./markdown-images");
+const { imageFileChecks } = require("./markdown-image-files");
 const { tableChecks } = require("./markdown-tables");
 const { tableRowChecks } = require("./markdown-table-rows");
 const { tableColumnChecks } = require("./markdown-table-columns");
@@ -104,6 +105,13 @@ async function runMarkdownSmoke(page) {
       api.content.dispatchEvent(new Event("focus"));
     }, { text, title });
     await toolbar.getByRole("button", { name: title, exact: true }).click();
+    if (title === "Image") {
+      const form = page.getByRole("dialog", { name: "Insert Image", exact: true });
+      await form.getByRole("tab", { name: "URL", exact: true }).click();
+      await form.getByLabel("Image URL").fill("https://www.example.com/image.png");
+      await form.getByLabel("Alt Text").fill("image");
+      await form.getByRole("button", { name: "Insert", exact: true }).click();
+    }
     if (title === "Table") {
       await page.getByRole("menuitem", { name: "Insert Table…", exact: true }).click();
       await page.locator(".lightmarkdown-table-picker").getByRole("button", { name: "2 columns, 2 rows", exact: true }).click();
@@ -115,8 +123,7 @@ async function runMarkdownSmoke(page) {
       assert.equal(await page.evaluate(() => __markdownEditor.getMarkdown()), text);
     }
     if (title === "Table") assert.equal(await page.evaluate(() => getSelection().toString()), "Column 1");
-    if (title === "Link" || title === "Image") assert.equal(await page.evaluate(() => getSelection().toString()),
-      title === "Image" ? "https://www.example.com/image.png" : "https://www.example.com");
+    if (title === "Link") assert.equal(await page.evaluate(() => getSelection().toString()), "https://www.example.com");
   }
   await page.evaluate(() => {
     const api = __markdownEditor; api.setMarkdown('A|B\n---|---\none|two');
@@ -705,7 +712,7 @@ async function main() {
     for (const [name, engine] of Object.entries(engines)) {
       const browser = await engine.launch();
       try {
-        for (const check of (process.argv.includes("--source-highlight") ? [sourceHighlightChecks, painterChecks, codeBackgroundChecks, polishChecks, demoChecks, iframeExampleChecks] : process.argv.includes("--task-click") ? [taskClickChecks, writingChecks, previewChecks, demoChecks, iframeExampleChecks] : [checks, headingChecks, formattingChecks, codeChecks, codeBackgroundChecks, painterChecks, sourceHighlightChecks, taskClickChecks, toolbarGroupChecks, substantialChecks, writingChecks, indentationChecks, ruleChecks, shortcutChecks, stateChecks, imageChecks, tableChecks, tableRowChecks, tableColumnChecks, tableAlignmentChecks, tableFormatChecks, tablePickerChecks, statusChecks, guideChecks, previewChecks, previewImageChecks, meltdownChecks, polishChecks, fullscreenChecks, splitChecks, reviewChecks, demoChecks, iframeExampleChecks])) {
+        for (const check of (process.argv.includes("--images") ? [checks, imageChecks, imageFileChecks, previewImageChecks] : process.argv.includes("--source-highlight") ? [sourceHighlightChecks, painterChecks, codeBackgroundChecks, polishChecks, demoChecks, iframeExampleChecks] : process.argv.includes("--task-click") ? [taskClickChecks, writingChecks, previewChecks, demoChecks, iframeExampleChecks] : [checks, headingChecks, formattingChecks, codeChecks, codeBackgroundChecks, painterChecks, sourceHighlightChecks, taskClickChecks, toolbarGroupChecks, substantialChecks, writingChecks, indentationChecks, ruleChecks, shortcutChecks, stateChecks, imageChecks, imageFileChecks, tableChecks, tableRowChecks, tableColumnChecks, tableAlignmentChecks, tableFormatChecks, tablePickerChecks, statusChecks, guideChecks, previewChecks, previewImageChecks, meltdownChecks, polishChecks, fullscreenChecks, splitChecks, reviewChecks, demoChecks, iframeExampleChecks])) {
           const checkStarted = performance.now();
           try { await check(browser, base, name, options); }
           catch (error) { console.error(`${name}/${check.name}: ${error.message}`); failures.push(error); }

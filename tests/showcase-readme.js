@@ -37,7 +37,7 @@ module.exports = async function readmeChecks(browser, base) {
       })));
       assert.deepEqual(accents, Object.fromEntries(Object.entries({
         'panel-html': 'HTML', 'panel-markdown': 'HTMLMDE', 'panel-parser': 'HTMLMD',
-        'panel-polish': 'HTMLSH', 'panel-etch': 'HTMLE', 'panel-readme': 'MDSH'
+        'panel-polish': 'HTMLSH', 'panel-etch': 'HTMLE', 'panel-calloy': 'HTMLCAL', 'panel-readme': 'MDSH'
       }).map(([id, letters]) => [id, { letters, colored: true }])));
       assert.equal(await page.locator('[role="tabpanel"] .cap:not(h2 .cap)').count(), 0, 'only tab titles get accent spans');
       const before = readmeRequests();

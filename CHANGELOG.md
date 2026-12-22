@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.0
+
+- Added ligHTMetaL::CALloy, a standalone planner calendar with Month, Week, Day,
+  and Agenda views, tasks, recurring events, time zones, and ICS import/export.
+- Added image picking, paste, drag-and-drop, and `insertImage(file)` to MaiDEn.
+  Applications can provide an upload hook or embed supported files as base64.
+  Each file in a drop has its own native Undo step.
+- Made MaiDEn's Image action select an existing reference image's destination in
+  the matching definition. Editing it changes every image or link that shares it.
+- Added `llms.txt` and a generated full-documentation companion.
+
 ## 0.7.0
 
 - Added optional React and Vue 3 text-editor adapters inside the lightmetal package.

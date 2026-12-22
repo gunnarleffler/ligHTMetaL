@@ -296,6 +296,373 @@ var maiden = (() => {
     };
   }
 
+  // src/markdown-image-files.js
+  var DEFAULT_IMAGE_OPTIONS = {
+    enabled: true,
+    allowURL: true,
+    allowBase64: true,
+    dragDrop: true,
+    paste: true,
+    maxSize: 2 * 1024 * 1024,
+    onInsert: null
+  };
+  var IMAGE_TYPES = /* @__PURE__ */ new Set(["image/jpeg", "image/png", "image/gif", "image/webp"]);
+  var EXTENSION_TYPES = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp" };
+  function normalizeImageOptions(images) {
+    const options = { ...DEFAULT_IMAGE_OPTIONS, ...images };
+    if (!Number.isSafeInteger(options.maxSize) || options.maxSize < 0) options.maxSize = DEFAULT_IMAGE_OPTIONS.maxSize;
+    return options;
+  }
+  function imageType(file) {
+    if (file?.type) return file.type.toLowerCase();
+    const ext = /\.(jpe?g|png|gif|webp)$/i.exec((file?.name || "").split(/[?#]/)[0]);
+    return ext ? EXTENSION_TYPES[ext[1].toLowerCase()] : "";
+  }
+  function imageFileCandidate(file) {
+    return imageType(file).startsWith("image/");
+  }
+  function validateDataURL(value, maxSize) {
+    const header = /^data:image\/(?:jpeg|png|gif|webp);base64,/i.exec(value);
+    const invalid = "Use a base64 JPEG, PNG, GIF, or WebP image.";
+    if (!header) throw new Error(invalid);
+    const length = value.length - header[0].length;
+    const padding = value.endsWith("==") ? 2 : value.endsWith("=") ? 1 : 0;
+    if (Math.floor((length - padding) / 4 * 3) > maxSize) throw new Error("The base64 image is too large.");
+    const remainder = (length - padding) % 4;
+    if (!length || remainder === 1 || padding && length % 4 !== 0 || !/^[a-z0-9+/]+={0,2}$/i.test(value.slice(header[0].length))) throw new Error(invalid);
+  }
+  function validateDestination(value, options, document2, fromFile) {
+    if (!options.enabled) throw new Error("Image insertion is disabled.");
+    if (typeof value !== "string" || /[\u0000-\u001f\u007f]/.test(value) || !(value = value.trim())) {
+      throw new Error("Enter a valid image URL.");
+    }
+    if (/^data:/i.test(value)) {
+      if (!options.allowBase64) throw new Error("Base64 images are disabled.");
+      validateDataURL(value, options.maxSize);
+      return value;
+    }
+    if (!fromFile && !options.allowURL) throw new Error("Image URL insertion is disabled.");
+    let url;
+    try {
+      url = new URL(value, "https://example.invalid/");
+    } catch {
+      throw new Error("Enter a valid image URL.");
+    }
+    if (url.protocol === "http:" || url.protocol === "https:") return value;
+    const origin = document2?.location?.origin;
+    if (url.protocol === "blob:" && origin && origin !== "null" && url.origin === origin) return value;
+    throw new Error("Use an HTTP(S), relative, or same-origin blob image URL.");
+  }
+  function validateImageDestination(value, options, document2) {
+    return validateDestination(value, normalizeImageOptions(options), document2, false);
+  }
+  function readDataURL(file, document2) {
+    return new Promise((resolve, reject) => {
+      const FileReader = document2?.defaultView?.FileReader ?? globalThis.FileReader;
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = reader.onabort = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+  async function resolveImageFile(file, options, document2) {
+    options = normalizeImageOptions(options);
+    if (!options.enabled) throw new Error("Image insertion is disabled.");
+    if (!(file instanceof (document2.defaultView?.Blob || Blob)) || file.size <= 0) throw new Error("Choose a non-empty image file.");
+    const type = imageType(file);
+    if (!IMAGE_TYPES.has(type)) throw new Error("Choose a JPEG, PNG, GIF, or WebP image file.");
+    if (file.size > options.maxSize) throw new Error("The image file is too large.");
+    let value;
+    if (typeof options.onInsert === "function") {
+      try {
+        value = await options.onInsert(file);
+      } catch {
+        throw new Error("Could not upload the image.");
+      }
+      if (typeof value !== "string" || !value.trim()) throw new Error("The image upload did not return a URL.");
+    } else {
+      if (!options.allowBase64) throw new Error("Image files require base64 images or an upload handler.");
+      try {
+        value = await readDataURL(file.type ? file : file.slice(0, file.size, type), document2);
+      } catch {
+        throw new Error("Could not read the image file.");
+      }
+    }
+    return validateDestination(value, options, document2, true);
+  }
+
+  // src/markdown-image-popover.js
+  var nextImagePopoverId = 0;
+  function openImagePopover({
+    element,
+    trigger = null,
+    options = {},
+    fileEnabled = false,
+    initialURL = "",
+    initialAlt = "",
+    onFile,
+    onFiles,
+    onURL,
+    onClose
+  }) {
+    const document2 = element.ownerDocument, view = document2.defaultView;
+    const popup = document2.createElement("form");
+    popup.className = "lightmetal-table-dropdown lightmetal-insertion-popup lightmarkdown-image-popover";
+    do {
+      popup.id = `lightmarkdown-image-${++nextImagePopoverId}`;
+    } while (document2.getElementById(popup.id));
+    popup.setAttribute("role", "dialog");
+    popup.setAttribute("aria-label", "Insert Image");
+    if (typeof popup.showPopover === "function") popup.setAttribute("popover", "manual");
+    let closed = false, busy = false, composing = false;
+    const listeners = new view.AbortController();
+    const listen = (target, type, handler, capture = false) => target.addEventListener(type, handler, { capture, signal: listeners.signal });
+    const oldControls = trigger?.getAttribute("aria-controls");
+    function close(restoreFocus = false) {
+      if (closed) return;
+      closed = true;
+      listeners.abort();
+      popup.remove();
+      if (trigger) {
+        trigger.setAttribute("aria-expanded", "false");
+        if (oldControls === null) trigger.removeAttribute("aria-controls");
+        else trigger.setAttribute("aria-controls", oldControls);
+      }
+      onClose?.(Boolean(restoreFocus));
+    }
+    const api = { close, contains: (node) => !closed && popup.contains(node) };
+    function position() {
+      const anchor = (trigger || element).getBoundingClientRect();
+      popup.style.maxWidth = `${Math.max(0, view.innerWidth - 16)}px`;
+      popup.style.maxHeight = `${Math.max(0, view.innerHeight - 16)}px`;
+      const { width, height } = popup.getBoundingClientRect();
+      popup.style.left = `${Math.max(8, Math.min(anchor.left, view.innerWidth - width - 8))}px`;
+      popup.style.top = `${Math.max(8, Math.min(anchor.bottom + 4, view.innerHeight - height - 8))}px`;
+    }
+    const heading = document2.createElement("h3");
+    heading.textContent = "Insert Image";
+    const tabs = document2.createElement("div");
+    tabs.className = "lightmetal-insertion-tabs";
+    tabs.setAttribute("role", "tablist");
+    tabs.setAttribute("aria-label", "Image source");
+    const error = document2.createElement("p");
+    error.className = "lightmetal-insertion-error";
+    error.setAttribute("role", "alert");
+    error.hidden = true;
+    const status = document2.createElement("p");
+    status.setAttribute("role", "status");
+    status.hidden = true;
+    const footer = document2.createElement("div");
+    footer.className = "lightmetal-insertion-footer";
+    popup.append(heading, tabs);
+    function button(label, handler) {
+      const node = document2.createElement("button");
+      node.type = "button";
+      node.textContent = label;
+      if (handler) listen(node, "click", handler);
+      return node;
+    }
+    function field(panel, label, value, placeholder) {
+      const wrapper = document2.createElement("label");
+      wrapper.textContent = label;
+      const input = document2.createElement("input");
+      input.type = "text";
+      input.value = value;
+      input.placeholder = placeholder;
+      wrapper.append(input);
+      panel.append(wrapper);
+      return input;
+    }
+    const focus = (node) => node.focus({ preventScroll: true });
+    const cancel = button("Cancel", () => close(true));
+    const submit = button("Insert");
+    submit.type = "submit";
+    const entries = [];
+    let active, browse, url, alt;
+    function addTab(name, label) {
+      const panel = document2.createElement("div");
+      const tab = button(label, () => {
+        if (!busy && active !== entry) {
+          activate(entry);
+          position();
+        }
+      });
+      const entry = { name, tab, panel };
+      tab.id = `${popup.id}-${name}`;
+      panel.id = `${tab.id}-panel`;
+      tab.setAttribute("role", "tab");
+      tab.setAttribute("aria-controls", panel.id);
+      panel.setAttribute("role", "tabpanel");
+      panel.setAttribute("aria-labelledby", tab.id);
+      tabs.append(tab);
+      popup.append(panel);
+      entries.push(entry);
+      return entry;
+    }
+    function updateSubmit() {
+      submit.hidden = active?.name !== "url";
+      submit.disabled = submit.hidden || busy || !url?.value.trim();
+    }
+    function activate(entry) {
+      active = entry;
+      for (const item of entries) {
+        const selected = item === entry;
+        item.tab.setAttribute("aria-selected", String(selected));
+        item.tab.tabIndex = selected ? 0 : -1;
+        item.panel.hidden = !selected;
+      }
+      if (entry && alt) entry.panel.append(alt.parentNode);
+      error.hidden = true;
+      updateSubmit();
+    }
+    listen(tabs, "keydown", (event) => {
+      if (busy || composing || event.isComposing || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+      event.preventDefault();
+      const index = entries.indexOf(active);
+      const next = event.key === "Home" ? 0 : event.key === "End" ? entries.length - 1 : (index + (event.key === "ArrowLeft" ? -1 : 1) + entries.length) % entries.length;
+      entries[next].tab.click();
+      focus(entries[next].tab);
+    });
+    function fail(cause) {
+      if (closed) return;
+      const isError = Object.prototype.toString.call(cause) === "[object Error]";
+      error.textContent = isError && cause.message ? cause.message : "Image insertion failed";
+      error.hidden = false;
+      position();
+    }
+    if (fileEnabled) {
+      let setBusy = function(value) {
+        busy = value;
+        file.disabled = browse.disabled = alt.disabled = value;
+        for (const { tab } of entries) tab.disabled = value;
+        status.hidden = !value;
+        updateSubmit();
+        position();
+      };
+      const upload = addTab("upload", "Upload");
+      const { panel } = upload;
+      const file = document2.createElement("input");
+      file.type = "file";
+      file.accept = "image/jpeg,image/png,image/gif,image/webp";
+      file.hidden = true;
+      const canDrop = options.dragDrop !== false;
+      browse = button(canDrop ? "Drag an image here or click to browse" : "Browse for an image", () => file.click());
+      browse.className = "lightmetal-image-dropzone";
+      panel.append(browse, file);
+      async function processUpload(apply, count) {
+        if (closed || busy || composing || active !== upload) return;
+        const altText = alt.value;
+        error.hidden = true;
+        status.textContent = count > 1 ? "Processing images\u2026" : "Processing image\u2026";
+        focus(cancel);
+        setBusy(true);
+        let ok, cause;
+        try {
+          ok = await apply(altText);
+        } catch (error2) {
+          cause = error2;
+        }
+        if (closed) return;
+        if (ok === true) {
+          close();
+          return;
+        }
+        setBusy(false);
+        fail(cause);
+        if (document2.activeElement === cancel) focus(browse);
+      }
+      listen(file, "change", () => {
+        const selected = file.files?.[0];
+        file.value = "";
+        if (selected) processUpload((altText) => onFile(selected, altText), 1);
+      });
+      listen(panel, "dragover", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+      });
+      listen(panel, "drop", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!canDrop) return;
+        const files = Array.from(event.dataTransfer?.files || []);
+        if (files.length) processUpload((altText) => onFiles?.(files, altText), files.length);
+      });
+    }
+    if (options.allowURL !== false) {
+      const entry = addTab("url", "URL");
+      url = field(entry.panel, "Image URL", initialURL, "https://example.com/image.png");
+      url.autocomplete = "url";
+      listen(url, "input", updateSubmit);
+    }
+    if (entries.length) {
+      alt = field(entries[0].panel, "Alt Text", initialAlt, "Optional");
+    } else {
+      tabs.hidden = true;
+      const unavailable = document2.createElement("p");
+      unavailable.textContent = "No image sources are available.";
+      popup.append(unavailable);
+    }
+    footer.append(cancel, submit);
+    popup.append(status, error, footer);
+    activate(entries[0]);
+    listen(popup, "submit", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (busy || composing || submit.disabled) return;
+      let ok, cause;
+      try {
+        ok = onURL(url.value.trim(), alt.value);
+      } catch (error2) {
+        cause = error2;
+      }
+      if (closed) return;
+      if (ok === true) {
+        close();
+        return;
+      }
+      fail(cause);
+      if (!popup.contains(document2.activeElement)) focus(url);
+    });
+    const blockFile = (event) => {
+      if (!Array.from(event.dataTransfer?.types || []).includes("Files")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.type === "dragover") event.dataTransfer.dropEffect = "none";
+    };
+    listen(popup, "dragover", blockFile);
+    listen(popup, "drop", blockFile);
+    listen(popup, "compositionstart", () => {
+      composing = true;
+    });
+    listen(popup, "compositionend", () => {
+      composing = false;
+    });
+    listen(popup, "keydown", (event) => {
+      if (event.key !== "Escape" || event.isComposing || composing) return;
+      event.preventDefault();
+      event.stopPropagation();
+      close(true);
+    });
+    const outside = (event) => {
+      const path = event.composedPath();
+      if (!path.includes(popup) && !path.includes(trigger)) close();
+    };
+    listen(document2, "pointerdown", outside, true);
+    listen(document2, "click", outside, true);
+    listen(view, "resize", position);
+    listen(view, "scroll", position, true);
+    element.append(popup);
+    if (trigger) {
+      trigger.setAttribute("aria-haspopup", "dialog");
+      trigger.setAttribute("aria-controls", popup.id);
+      trigger.setAttribute("aria-expanded", "true");
+    }
+    if (popup.hasAttribute("popover")) popup.showPopover();
+    position();
+    focus(browse || url || cancel);
+    return api;
+  }
+
   // src/maiden.js
   var isBlock = (node) => node.nodeType === 1 && /^(DIV|P)$/.test(node.tagName);
   var normalize = (value) => String(value ?? "").replace(/\r\n?/g, "\n");
@@ -744,9 +1111,8 @@ var maiden = (() => {
           const explicit = referenceLabel(text, i + 1);
           const collapsed = text.startsWith("[]", i + 1);
           const label = explicit ? explicit.label : text.slice(bracket.content, i);
-          if (validReferenceLabel(label) && references.has(normalizeLabel(label))) {
-            suffix = { end: explicit?.end ?? (collapsed ? i + 3 : i + 1), reference: true };
-          }
+          const reference = validReferenceLabel(label) && references.get(normalizeLabel(label));
+          if (reference) suffix = { end: explicit?.end ?? (collapsed ? i + 3 : i + 1), reference };
         }
         if (suffix) {
           if (!owners) labels.push({ start: bracket.content, end: i });
@@ -755,9 +1121,12 @@ var maiden = (() => {
           range(bracket.content, i, 3);
           protectedRanges.push({ start: i, end: suffix.end });
           const link = { start: bracket.start, end: suffix.end, image: bracket.image };
-          if (bracket.image && !suffix.reference) {
-            link.destinationStart = suffix.destinationStart;
-            link.destinationEnd = suffix.destinationEnd;
+          if (bracket.image) {
+            if (suffix.reference) link.referenceDestination = suffix.reference;
+            else {
+              link.destinationStart = suffix.destinationStart;
+              link.destinationEnd = suffix.destinationEnd;
+            }
           }
           linkRanges.push(link);
           if (suffix.reference) {
@@ -1011,10 +1380,20 @@ var maiden = (() => {
       const text = source.slice(cursor), definition = referenceDefinition(text);
       if (!definition) break;
       const key = normalizeLabel(definition.label);
-      if (!context.document.references.has(key)) context.document.references.set(key, true);
       const count = text.slice(0, definition.end).split("\n").length;
       let offset = 0;
       for (const part of paragraph.slice(consumed, consumed + count)) {
+        if (!context.document.references.has(key) && offset <= definition.destinationStart && definition.destinationEnd <= offset + part.text.length) {
+          const point = (position) => {
+            const column = part.column + position - offset;
+            return part.sourceStart + (part.columns ? part.columns[column] : column);
+          };
+          context.document.references.set(key, {
+            destinationStart: point(definition.destinationStart),
+            destinationEnd: point(definition.destinationEnd),
+            shared: true
+          });
+        }
         const ranges = [
           [0, definition.destinationStart, "marker"],
           [definition.destinationStart, definition.destinationEnd, "url"],
@@ -1479,9 +1858,9 @@ var maiden = (() => {
     let found = null;
     for (const range of region?.linkRanges || []) {
       const inside = start === end ? range.start < start && start < range.end : range.start <= start && end <= range.end;
-      if (range.image && range.destinationStart != null && inside && (!found || range.end - range.start < found.end - found.start)) found = range;
+      if (range.image && (range.referenceDestination || range.destinationStart != null) && inside && (!found || range.end - range.start < found.end - found.start)) found = range;
     }
-    return found;
+    return found?.referenceDestination ?? found;
   }
   function enclosingFormat(text, selection, name) {
     if (!selection) return null;
@@ -2304,6 +2683,8 @@ var maiden = (() => {
     if (mounted.has(element)) throw new TypeError("This element already has a Markdown editor.");
     if (settings.sourceHighlight != null && typeof settings.sourceHighlight !== "function") throw new TypeError("sourceHighlight must be a function.");
     const highlightSource = settings.sourceHighlight ? createSourceHighlighter(settings.sourceHighlight) : null;
+    const images = normalizeImageOptions(settings.images);
+    const imageFilesEnabled = images.enabled && (images.allowBase64 || typeof images.onInsert === "function");
     const previewRender = settings.preview?.render;
     if (settings.preview != null && (typeof settings.preview !== "object" || typeof previewRender !== "function")) throw new TypeError("preview.render must be a function.");
     const actions = resolveActions(settings.actions ?? (previewRender ? [...defaults.slice(0, -2), "preview", "side-by-side", "fullscreen", "guide"] : void 0));
@@ -2382,6 +2763,8 @@ var maiden = (() => {
     let tableMenu = null;
     const tableMenuButtons = [];
     let tablePicker = null, tableSnapshot = null, tableObserver = null, tableMessage, tableColumns, tableRows;
+    let imageSnapshot = null, imagePopover = null, imageWriting = false;
+    const imageObserver = new MutationObserver(() => cancelImages(false, true));
     let lastNotified = "";
     let finalText = "";
     let editDepth = 0, pendingRender = false, renderVersion = 0;
@@ -2490,15 +2873,23 @@ var maiden = (() => {
         if (onChange) onChange(value);
       }
     }
-    function replace(start, end, text, anchor = start + text.length, focus = anchor) {
+    function replace(start, end, text, anchor = start + text.length, focus = anchor, snapshot = null) {
       if (destroyed || composing) return false;
       closeTableUI();
       emptyFormat = null;
       resetKeyboardHint();
       return edit(() => {
         content.focus();
+        if (snapshot && !validImageSnapshot(snapshot)) return false;
         const includeBR = select(start, end, true);
-        const result = document.execCommand("insertText", false, (includeBR ? "\n" : "") + text);
+        imageWriting = !!snapshot;
+        let result;
+        try {
+          result = document.execCommand("insertText", false, (includeBR ? "\n" : "") + text);
+        } finally {
+          imageWriting = false;
+        }
+        if (snapshot && imageSnapshot === snapshot) imageObserver.takeRecords();
         if (!destroyed) {
           select(anchor, focus);
           render();
@@ -2821,40 +3212,51 @@ var maiden = (() => {
       }
       return replace(plan.start, plan.end, plan.value, plan.anchor, plan.focus);
     }
+    function selectImageURL(destination) {
+      select(destination.destinationStart, destination.destinationEnd);
+      if (destination.shared) {
+        const bounds = scroll.getBoundingClientRect(), url = savedRange.getBoundingClientRect();
+        const top = bounds.top + scroll.clientTop, bottom = top + scroll.clientHeight;
+        if (url.top < top) scroll.scrollTop += url.top - top;
+        else if (url.bottom > bottom) scroll.scrollTop += url.bottom - bottom;
+      }
+    }
     function insertTemplate(image = false) {
       const current = selected();
       if (!current) return false;
       const { model, start, end } = current, syntax = markdownTokens(model.text);
       const destination = image && imageDestination(model.text, start, end, syntax);
       if (destination) {
-        select(destination.destinationStart, destination.destinationEnd);
+        selectImageURL(destination);
         return true;
       }
-      const selection = templateSelection(model.text, start, end, syntax, image);
-      if (!selection) return false;
-      const { part } = selection, raw = model.text.split("\n")[part.index];
-      const separator2 = start === part.sourceStart + part.atx?.end && part.atx.end === part.atx.content || start === part.sourceStart + part.taskMarker?.end || start === part.sourceStart + raw.length && part.listMarkers.some((marker) => marker.end === raw.length) && !/[\t ]$/.test(raw) ? " " : "";
+      if (!templateSelection(model.text, start, end, syntax, image)) return false;
       const selectedText = model.text.slice(start, end);
       const label = image ? "image" : selectedText || "link";
-      const escaped = label.replace(/[\\\[\]]/g, "\\$&");
-      let url = image ? start === end ? "https://www.example.com/image.png" : selectedText.trim() : "https://www.example.com";
+      const url = image ? start === end ? "https://www.example.com/image.png" : selectedText.trim() : "https://www.example.com";
       if (image) {
-        let valid = false;
         try {
-          valid = !!url && !/[\x00-\x1f\x7f]/.test(url) && ["http:", "https:"].includes(new URL(url, "https://example.invalid/").protocol);
+          validateImageDestination(url, { allowBase64: false }, document);
+          if (/^blob:/i.test(url)) throw new Error();
         } catch {
+          return imageError("An image URL must use HTTP(S) or a relative path.");
         }
-        if (!valid) {
-          errorText.data = "An image URL must use HTTP(S) or a relative path.";
-          error.hidden = false;
-          return false;
-        }
-        url = url.replace(/[\\<>&]/g, "\\$&");
       }
+      const plan = templatePlan(model.text, start, end, syntax, image, label, url);
+      if (!plan) return imageError(`${image ? "An image" : "A link"} cannot be inserted here without changing surrounding Markdown.`);
+      return replace(start, end, plan.text, plan.anchor, plan.focus);
+    }
+    function templatePlan(source, start, end, syntax, image, label, url, literalLabel = false) {
+      const selection = templateSelection(source, start, end, syntax, image);
+      if (!selection) return null;
+      const { part } = selection, raw = source.split("\n")[part.index];
+      const separator2 = start === part.sourceStart + part.atx?.end && part.atx.end === part.atx.content || start === part.sourceStart + part.taskMarker?.end || start === part.sourceStart + raw.length && part.listMarkers.some((marker) => marker.end === raw.length) && !/[\t ]$/.test(raw) ? " " : "";
+      const escaped = label.replace(literalLabel ? /[!&*<>[\]\\_`|~]/g : /[\\\[\]]/g, "\\$&");
+      if (image) url = url.replace(/[\\<>&|]/g, "\\$&");
       const angled = image && /[ ()]/.test(url);
       const text = separator2 + `${image ? "!" : ""}[${escaped}](${angled ? "<" : ""}${url}${angled ? ">" : ""})`;
       const anchor = start + separator2.length + (image ? 1 : 0) + escaped.length + 3 + (angled ? 1 : 0);
-      const candidate = markdownTokens(model.text.slice(0, start) + text + model.text.slice(end));
+      const candidate = markdownTokens(source.slice(0, start) + text + source.slice(end));
       const recognized = candidate[part.index].regions?.some((region) => region.linkRanges.some((range) => range.start === start + separator2.length && range.end === start + text.length && !!range.image === image));
       const sameOwner = (oldNode, newNode) => {
         for (; oldNode && newNode; oldNode = oldNode.parent, newNode = newNode.parent) {
@@ -2865,12 +3267,166 @@ var maiden = (() => {
       if (!recognized || syntax.some((before, index) => {
         const after = candidate[index];
         return !sameOwner(before.structure, after.structure) || index !== part.index && (!!before.html !== !!after.html || !!before.fence !== !!after.fence || !!before.indentedCode !== !!after.indentedCode || before.taskMarker?.checked !== after.taskMarker?.checked);
-      })) {
-        errorText.data = `${image ? "An image" : "A link"} cannot be inserted here without changing surrounding Markdown.`;
-        error.hidden = false;
+      })) return null;
+      return { text, anchor, focus: anchor + url.length };
+    }
+    function imageError(message) {
+      errorText.data = message;
+      error.hidden = false;
+      return false;
+    }
+    const imageLocationError = "An image cannot be inserted here without changing surrounding Markdown.";
+    const imageBusyNote = "An image insertion is already in progress. Try again when it finishes.";
+    const sourceAvailable = () => !destroyed && !composing && (!previewing || sideBySide);
+    function cancelImages(restoreFocus = false, notify = false) {
+      const snapshot = imageSnapshot;
+      imagePopover?.close(restoreFocus);
+      imagePopover = null;
+      imageSnapshot = null;
+      imageObserver.disconnect();
+      snapshot?.resume?.();
+      if (notify && snapshot?.batch && !destroyed) imageError("Pending image insertion canceled.");
+    }
+    function captureImageSnapshot(point, fallback = true, batch = false) {
+      if (batch && imageSnapshot?.batch && validImageSnapshot(imageSnapshot)) {
+        imageError(imageBusyNote);
+        return null;
+      }
+      const replacedBatch = imageSnapshot?.batch;
+      cancelImages(false, true);
+      if (!replacedBatch) error.hidden = true;
+      if (!sourceAvailable() || !images.enabled) return null;
+      const model = textModel(content);
+      if (!point) remember();
+      const range = point || savedRange;
+      if (!owns(range) && !fallback) return null;
+      const start = owns(range) ? model.offset(range.startContainer, range.startOffset) : model.text.length;
+      const end = owns(range) ? model.offset(range.endContainer, range.endOffset) : start;
+      if (start == null || end == null) return null;
+      const selection = document.getSelection();
+      const backward = !point && start !== end && selection.rangeCount && owns(selection.getRangeAt(0)) && model.offset(selection.anchorNode, selection.anchorOffset) === end;
+      imageSnapshot = { start, end, backward, batch };
+      imageObserver.observe(content, { childList: true, characterData: true, subtree: true });
+      return imageSnapshot;
+    }
+    function validImageSnapshot(snapshot) {
+      if (!sourceAvailable() || imageSnapshot !== snapshot) return false;
+      if (imageObserver.takeRecords().length) {
+        cancelImages(false, true);
         return false;
       }
-      return replace(start, end, text, anchor, anchor + url.length);
+      return true;
+    }
+    function imagePlan(snapshot, url, alt) {
+      const { start, end } = snapshot, source = getMarkdown(), syntax = markdownTokens(source);
+      if (imageDestination(source, start, end, syntax)) return null;
+      return templatePlan(source, start, end, syntax, true, alt, url, true);
+    }
+    function placeMarkdownImage(snapshot, url, alt) {
+      if (!validImageSnapshot(snapshot)) return false;
+      const plan = imagePlan(snapshot, url, alt);
+      if (!plan) throw new Error(imageLocationError);
+      const caret = snapshot.start + plan.text.length;
+      if (!replace(snapshot.start, snapshot.end, plan.text, caret, caret, snapshot)) return false;
+      snapshot.start = snapshot.end = caret;
+      return true;
+    }
+    function fileAlt(file) {
+      return (typeof file?.name === "string" ? file.name.replace(/\.[^.]+$/, "") : "").replace(/[\x00-\x1f\x7f]/g, " ").trim() || "image";
+    }
+    async function placeImageFile(snapshot, file, alt) {
+      if (!validImageSnapshot(snapshot)) return false;
+      if (!imagePlan(snapshot, "image.png", "image")) throw new Error(imageLocationError);
+      const url = await resolveImageFile(file, images, document);
+      while (validImageSnapshot(snapshot) && guide?.open) {
+        await new Promise((resolve) => {
+          snapshot.resume = resolve;
+        });
+        snapshot.resume = null;
+      }
+      if (!validImageSnapshot(snapshot)) return false;
+      return placeMarkdownImage(snapshot, url, alt?.trim() ? alt : fileAlt(file));
+    }
+    async function insertImage(file) {
+      if (!imageFilesEnabled) return false;
+      const snapshot = captureImageSnapshot();
+      if (!snapshot) return false;
+      try {
+        return await placeImageFile(snapshot, file);
+      } catch {
+        return false;
+      } finally {
+        if (imageSnapshot === snapshot) cancelImages();
+      }
+    }
+    async function insertImageFiles(files, snapshot, alt) {
+      let inserted = false, message;
+      for (const file of files) {
+        if (!validImageSnapshot(snapshot)) return inserted;
+        try {
+          if (!await placeImageFile(snapshot, file, alt)) break;
+          inserted = true;
+        } catch (failure) {
+          message || (message = failure.message);
+        }
+      }
+      if (!validImageSnapshot(snapshot)) return inserted;
+      if (imagePopover && !inserted && message) throw new Error(message);
+      if (!imagePopover) cancelImages();
+      if (message) imageError(message);
+      else if (snapshot.batch && errorText.data === imageBusyNote) error.hidden = true;
+      return inserted;
+    }
+    function imageToolbar(trigger) {
+      if (!images.enabled) return false;
+      if (imagePopover) {
+        cancelImages(true);
+        return false;
+      }
+      const snapshot = captureImageSnapshot();
+      if (!snapshot) return false;
+      const text = getMarkdown(), syntax = markdownTokens(text);
+      const destination = imageDestination(text, snapshot.start, snapshot.end, syntax);
+      if (destination && images.allowURL) {
+        cancelImages();
+        content.focus();
+        selectImageURL(destination);
+        return true;
+      }
+      if (!templateSelection(text, snapshot.start, snapshot.end, syntax, true) || destination || !imageFilesEnabled && !images.allowURL) {
+        cancelImages();
+        return false;
+      }
+      closeTableUI();
+      resetKeyboardHint();
+      imagePopover = openImagePopover({
+        element,
+        trigger,
+        options: images,
+        fileEnabled: imageFilesEnabled,
+        initialURL: text.slice(snapshot.start, snapshot.end).trim(),
+        initialAlt: "",
+        onFile: (file, alt) => placeImageFile(snapshot, file, alt),
+        onFiles: (files, alt) => insertImageFiles(files, snapshot, alt),
+        onURL: (url, alt) => placeMarkdownImage(snapshot, validateImageDestination(url, images, document), alt),
+        onClose(restoreFocus) {
+          const restore2 = restoreFocus && validImageSnapshot(snapshot);
+          imagePopover = null;
+          if (imageSnapshot === snapshot) {
+            imageSnapshot = null;
+            imageObserver.disconnect();
+          }
+          if (restore2) {
+            select(snapshot.start, snapshot.end);
+            if (snapshot.backward) {
+              const selection = document.getSelection();
+              selection.setBaseAndExtent(selection.focusNode, selection.focusOffset, selection.anchorNode, selection.anchorOffset);
+            }
+            (trigger || content).focus();
+          }
+        }
+      });
+      return false;
     }
     function horizontalLine() {
       const current = selected();
@@ -3324,6 +3880,7 @@ var maiden = (() => {
       }).catch(fail);
     }
     function togglePreview(split = false) {
+      if (imagePopover) cancelImages();
       closeTableUI();
       remember();
       resetKeyboardHint();
@@ -3333,6 +3890,7 @@ var maiden = (() => {
       if (!previewing || sideBySide) sourceScroll = scroll.scrollTop;
       previewing = !close;
       sideBySide = previewing && split;
+      if (previewing && !sideBySide) cancelImages(false, true);
       previewVersion++;
       element.classList.toggle("lightmarkdown-split", sideBySide);
       preview.hidden = !previewing;
@@ -3347,6 +3905,7 @@ var maiden = (() => {
       return true;
     }
     function openGuide() {
+      if (imagePopover) cancelImages();
       closeTableUI();
       remember();
       resetKeyboardHint();
@@ -3379,13 +3938,13 @@ var maiden = (() => {
         section("Lists and tasks", "Use bullets or numbers for lists. Task markers add an unchecked or checked item. Click a source task marker to check or uncheck it; the preview stays read-only. Enter continues a list; Enter on an empty item leaves one level.", "- First item\n- Second item\n\n1. First step\n2. Next step\n\n- [ ] To do\n- [x] Done");
         section("Links", "Put the label in brackets and the destination in parentheses.", "[Visit the example](https://example.com)");
         section("Quotes", "Start each quoted line with > and a space.", "> A quoted thought.\n> Continued on another line.");
-        section("Images", "The text in brackets describes the image. Use a URL or a relative path; this editor does not upload files or fetch images while you edit source.", "![A fox beside a tree](images/fox.png)");
+        section("Images", "The text in brackets describes the image. Use a URL or relative path, or pick, paste, or drop an image file when enabled. Files stay in the document unless your app handles uploads.", "![A fox beside a tree](images/fox.png)");
         section("Tables", "Separate cells with pipes and put a dash row below the header. Spaces do not need to line up. Colons in the dash row set left, center, or right alignment.", "| Name | Notes |\n| --- | --- |\n| Fox | In the woods |\n| Owl | Near the barn |\n\n| Left | Center | Right |\n| :--- | :---: | ---: |\n| A | B | C |");
         section("Code", "Use backticks for inline code. For a code block, put triple backticks on their own lines. An optional language name selects code colors when source highlighting or a preview highlighter is configured.", '`inline code`\n\n```javascript\nconst greeting = "Hello";\n```');
         section("Paragraphs and rules", "Leave a blank line between paragraphs. Put --- on a separate line with blank lines around it for a horizontal rule, not a heading underline.", "First paragraph.\n\nSecond paragraph.\n\n---\n\nAfter the rule.");
         section("Literal markers", "Put a backslash before punctuation when you want the marker itself, not formatting.", "\\*literal asterisks\\*");
         const editing = document.createElement("p");
-        editing.textContent = "Link inserts a template with its URL selected. Image inserts a template, uses selected text as its URL, or selects an existing inline image\u2019s URL. Table opens insertion, formatting, row, column, and alignment controls. Format Table lines up source columns with spaces. Edit image descriptions and table text directly in the source.";
+        editing.textContent = "Link inserts a template with its URL selected. Image opens insertion options or selects an existing image\u2019s URL. Editing a reference definition changes every image or link that uses it. Table opens insertion, formatting, row, column, and alignment controls. Format Table lines up source columns with spaces. Edit image descriptions and table text directly in the source.";
         const keys = document.createElement("p");
         keys.textContent = "Default shortcuts: Ctrl/Cmd+B bold \xB7 Ctrl/Cmd+I italic \xB7 Ctrl/Cmd+K link \xB7 Ctrl/Cmd+backtick inline code. Tab indents; Shift+Tab unindents. Press Esc, then Tab (or Shift+Tab), to move focus out of the source. Your application may customize shortcuts.";
         const note = document.createElement("p");
@@ -3402,6 +3961,7 @@ var maiden = (() => {
         toolbar.parentElement.append(guide);
         listen(close, "click", () => guide.close());
         listen(guide, "close", () => {
+          imageSnapshot?.resume?.();
           if (!destroyed) {
             if (previewing && !sideBySide) preview.focus();
             else restore();
@@ -3416,12 +3976,20 @@ var maiden = (() => {
       }
       return true;
     }
-    function invoke(action) {
+    function invoke(action, trigger = null) {
       if (destroyed || composing) return false;
-      if (action.name === "fullscreen" && !action.result) return toggleFullscreen();
+      if (action.name === "image" && !action.result) {
+        if (trigger) return imageToolbar(trigger);
+        if (!images.enabled || !images.allowURL) return false;
+      }
+      if (action.name === "fullscreen" && !action.result) {
+        if (imagePopover) cancelImages();
+        return toggleFullscreen();
+      }
       if (action.name === "preview" && !action.result) return togglePreview();
       if (action.name === "side-by-side" && !action.result) return togglePreview(true);
       if (action.name === "guide" && !action.result) return openGuide();
+      if (imagePopover) cancelImages();
       if (previewing && !sideBySide && !action.result) return false;
       if (action.name === "table" && !action.result) return toggleTableMenu();
       const run = () => {
@@ -3476,7 +4044,7 @@ var maiden = (() => {
       const link = start != null && end != null ? templateSelection(model.text, start, end, syntax) : null;
       formatDisabled.link = !!model && !link;
       const image = start != null && end != null ? imageDestination(model.text, start, end, syntax) || templateSelection(model.text, start, end, syntax, true) : null;
-      formatDisabled.image = !!model && !image;
+      formatDisabled.image = !images.enabled || !images.allowURL && !imageFilesEnabled || !!model && (!image || !images.allowURL && image.destinationStart != null);
       const table = start != null && end != null ? tableSelection(model.text, start, end, syntax) : null;
       formatDisabled["table-insert"] = !!model && !table;
       formatDisabled["table-format"] = !!model && !tableFormatSelection(model.text, start, end, syntax);
@@ -3525,6 +4093,7 @@ var maiden = (() => {
         else line.append(document.createElement("br"));
         fragment.append(line);
       }
+      cancelImages(false, true);
       edit(() => closeTableUI());
       savedRange = null;
       emptyFormat = null;
@@ -3540,12 +4109,14 @@ var maiden = (() => {
       getMarkdown,
       setMarkdown,
       insertText,
+      insertImage,
       destroy() {
         if (destroyed) return;
         finalText = getMarkdown();
         destroyed = true;
         exitFullscreen(false);
         previewVersion++;
+        cancelImages();
         closeTableUI();
         tableMenu?.remove();
         tablePicker?.remove();
@@ -3583,6 +4154,10 @@ var maiden = (() => {
         button.setAttribute("aria-haspopup", action.name === "table" ? "menu" : "dialog");
         button.setAttribute("aria-expanded", "false");
       }
+      if (action.name === "image" && !action.result) {
+        button.setAttribute("aria-haspopup", "dialog");
+        button.setAttribute("aria-expanded", "false");
+      }
       if (action.name === "table" && !action.result) listen(button, "keydown", (event) => {
         if (["ArrowDown", "ArrowUp"].includes(event.key) && !event.altKey && !event.ctrlKey && !event.metaKey && !composing) {
           event.preventDefault();
@@ -3593,7 +4168,7 @@ var maiden = (() => {
       if (action.icon != null) button.innerHTML = String(action.icon);
       else button.textContent = title;
       listen(button, "mousedown", (event) => event.preventDefault());
-      listen(button, "click", () => invoke(action));
+      listen(button, "click", () => invoke(action, button));
       toolbar.append(button);
       buttons.push({ button, action });
     }
@@ -3608,7 +4183,7 @@ var maiden = (() => {
     });
     const fullscreenEscape = (event) => {
       if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || composing || !fullscreen) return;
-      if (guide?.open || tableSnapshot || tableMenu && !tableMenu.hidden) return;
+      if (guide?.open || imagePopover || tableSnapshot || tableMenu && !tableMenu.hidden) return;
       event.preventDefault();
       event.stopPropagation();
       exitFullscreen();
@@ -3650,11 +4225,13 @@ var maiden = (() => {
     });
     listen(content, "click", finishTaskClick);
     listen(content, "input", () => {
+      if (!imageWriting) cancelImages(false, true);
       emptyFormat = null;
       resetKeyboardHint();
       render();
     });
     listen(content, "compositionstart", () => {
+      cancelImages(false, true);
       closeTableUI();
       emptyFormat = null;
       resetKeyboardHint();
@@ -3708,13 +4285,42 @@ var maiden = (() => {
         }
       }
     });
+    function hasRichClipboardText(data, text) {
+      if (!text?.trim()) return false;
+      return Array.from(data.types || []).some((type) => /^(?:text\/html|text\/rtf|application\/rtf)$/i.test(type));
+    }
     listen(content, "paste", (event) => {
       event.preventDefault();
-      const text = event.clipboardData?.getData("text/plain");
+      const data = event.clipboardData;
+      const text = data?.getData("text/plain");
+      if (sourceAvailable() && imageFilesEnabled && images.paste) {
+        const file = Array.from(data?.files || []).find(imageFileCandidate) || Array.from(data?.items || []).filter((item) => item.kind === "file").map((item) => item.getAsFile()).find(imageFileCandidate);
+        if (file && !hasRichClipboardText(data, text)) {
+          const snapshot = captureImageSnapshot(null, false, true);
+          if (snapshot) void insertImageFiles([file], snapshot);
+          return;
+        }
+      }
       if (!composing && text) insertText(text);
     });
     listen(content, "dragover", (event) => event.preventDefault());
-    listen(content, "drop", (event) => event.preventDefault());
+    listen(content, "drop", (event) => {
+      event.preventDefault();
+      if (!sourceAvailable() || !imageFilesEnabled || !images.dragDrop) return;
+      const files = Array.from(event.dataTransfer?.files || []);
+      if (!files.length) return;
+      const { clientX: x, clientY: y } = event;
+      const position = document.caretPositionFromPoint?.(x, y);
+      let range = document.caretRangeFromPoint?.(x, y);
+      if (position) {
+        range = document.createRange();
+        range.setStart(position.offsetNode, position.offset);
+        range.collapse(true);
+      }
+      if (!owns(range)) return;
+      const snapshot = captureImageSnapshot(range, false, true);
+      if (snapshot) void insertImageFiles(files, snapshot);
+    });
     mounted.add(element);
     render();
     return api;

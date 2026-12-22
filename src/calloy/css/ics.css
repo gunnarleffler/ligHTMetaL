@@ -1,0 +1,166 @@
+/*
+ ics.css — ICS import/export dialog (index.js §"ICS import / export").
+
+ The dialog is a fixed-position layer inside the host element, above the calendar surface
+ and below nothing else — z-index follows the sheet convention (tokens.css --ntcal-z-sheet)
+ so a sheet opened later would sit above it. Every colour is a token with a fallback, so both
+ themes stay legible and the host's dark palette decides the actual hues. [hidden] removes the
+ layer from flow and out of the Tab ring; the open/close state lives entirely in that attribute.
+*/
+
+.ntcal-ics-layer {
+  position: absolute;
+  inset: 0;
+  z-index: var(--ntcal-z-sheet, 40);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.ntcal-ics-layer[hidden] { display: none; }
+
+.ntcal-ics-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.ntcal-ics-dialog {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(560px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px;
+  background: var(--ntcal-surface, #ffffff);
+  color: var(--ntcal-text-1, #1b1b1a);
+  border: 1px solid var(--ntcal-border, #d8d8d4);
+  border-radius: var(--ntcal-radius, 6px);
+  box-shadow: var(--ntcal-shadow, 0 1px 2px rgba(0, 0, 0, 0.14));
+}
+
+.ntcal-ics-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ntcal-ics-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.ntcal-ics-close {
+  min-width: var(--ntcal-hit, 44px);
+  min-height: var(--ntcal-hit, 44px);
+  font-size: 1.125rem;
+  color: var(--ntcal-text-2, #5f5f5a);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--ntcal-radius, 6px);
+  cursor: pointer;
+}
+
+.ntcal-ics-close:hover { background: var(--ntcal-surface-2, #f6f6f4); }
+/* --ntcal-focus-ring is a full outline shorthand ("2px solid <accent>", tokens.css) — never
+   prefix it with "2px solid" again: the doubled value is invalid and the ring is dropped. */
+.ntcal-ics-close:focus-visible { outline: var(--ntcal-focus-ring); outline-offset: 2px; }
+
+.ntcal-ics-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--ntcal-border, #d8d8d4);
+}
+
+.ntcal-ics-heading {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.ntcal-ics-note {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--ntcal-text-2, #5f5f5a);
+}
+
+.ntcal-ics-readonly { color: var(--ntcal-warning, #8a5a00); }
+
+.ntcal-ics-filelabel {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.875rem;
+  color: var(--ntcal-text-2, #5f5f5a);
+}
+
+.ntcal-ics-file {
+  font: inherit;
+  font-size: 0.875rem;
+  color: var(--ntcal-text-1, #1b1b1a);
+}
+
+/* Preview summary + issue/skip lists. Skips and issues are informational; only the warn-level
+   parser issues borrow the warning colour — nothing here reads as destructive. */
+.ntcal-ics-summary {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.ntcal-ics-issues,
+.ntcal-ics-warnings {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 0.8125rem;
+  color: var(--ntcal-text-2, #5f5f5a);
+}
+
+.ntcal-ics-issues li + li,
+.ntcal-ics-warnings li + li { margin-top: 4px; }
+
+.ntcal-ics-issue--warn { color: var(--ntcal-warning, #8a5a00); }
+
+.ntcal-ics-status {
+  margin: 0;
+  min-height: 1.2em;
+  font-size: 0.8125rem;
+  color: var(--ntcal-text-2, #5f5f5a);
+}
+
+/* The export fallback: a selectable textarea holding the full .ics text when a Blob download is
+   impossible in this environment. Read-only by design, monospaced, and scrolls internally so it
+   can never stretch the dialog. */
+.ntcal-ics-fallback {
+  width: 100%;
+  max-height: 180px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.75rem;
+  color: var(--ntcal-text-1, #1b1b1a);
+  background: var(--ntcal-surface-2, #f6f6f4);
+  border: 1px solid var(--ntcal-border, #d8d8d4);
+  border-radius: var(--ntcal-radius, 6px);
+  resize: vertical;
+  overscroll-behavior: contain;
+}
+
+.ntcal-ics-fallback[hidden] { display: none; }
+
+.ntcal-ics-layer .ntcal-btn:focus-visible {
+  outline: var(--ntcal-focus-ring);
+  outline-offset: 2px;
+}
+
+/* Narrow hosts: the dialog already fills the padded layer; tighten the padding a touch. */
+@media (max-width: 480px) {
+  .ntcal-ics-layer { padding: 8px; }
+  .ntcal-ics-dialog { padding: 12px; }
+}

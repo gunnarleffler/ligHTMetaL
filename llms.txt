@@ -1,0 +1,38 @@
+# ligHTMetaL
+
+> A suite of six standalone, zero-runtime-dependency vanilla JavaScript and CSS libraries for web apps: a rich HTML editor, a Markdown source editor, a Markdown parser, a syntax highlighter, a layered sketch editor, and a planner calendar.
+
+Everything runs locally in the browser (MeltDown and poliSH also run in Node.js) with no accounts, telemetry, or required backend. Your application owns storage and uploads.
+
+Package: `lightmetal@0.8.0` (MITNC-1.0; see LICENSE). Prebuilt assets live in `dist/` (IIFE `.js` / `.min.js`, ES module `.esm.js`, and `.css` / `.min.css`).
+
+## Libraries
+
+- **ligHTMetaL (HTML Editor):** `dist/lightmetal.js` / `dist/lightmetal.esm.js` + `dist/lightmetal.css`. Entry: `lightmetal.init({ element, onChange, ... })`. Rich HTML editing with images, tables, fullscreen, source mode, seven optional skins (`dist/skins/*.css`), and native browser Undo.
+- **ligHTMetaL::MaiDEn (Markdown Editor):** `dist/maiden.js` / `dist/maiden.esm.js` + `dist/lightmetal.css` + `dist/maiden.css`. Entry: `maiden.init({ element, preview: { render }, sourceHighlight, onChange, ... })`. Styled Markdown source editing with optional preview/split views, live code coloring, and clickable task checkboxes.
+- **ligHTMetaL::MeltDown (Markdown Parser):** `dist/MeltDown.js` / `dist/MeltDown.esm.js`. Entry: `meltDown.parse(markdown, { highlight, html })`. Browser and Node.js parser with heading anchor IDs, tables, tasks, strikethrough, escaped raw HTML by default, and an optional code-highlighting hook.
+- **ligHTMetaL::poliSH (Syntax Highlighter):** `dist/polish.js` / `dist/polish.esm.js` + `dist/polish.css` (or selective imports from `src/polish.js` + `src/polish/languages/*.js`). Entry: `polish.createHighlighter({ languages })`. 49 languages, 11 CSS themes, and ANSI-to-HTML conversion.
+- **ligHTMetaL::Etch (Sketch Editor):** `dist/etch.js` / `dist/etch.esm.js` + `dist/etch.css`. Entry: `etch.createEtch(container, options)`. Layered drawing (Pen, Highlighter, shapes, eraser, selection, move layer), image and restricted SVG import, PNG/SVG/JSON export, and its own undo history.
+- **ligHTMetaL::CALloy (Planner Calendar):** `dist/calloy.js` / `dist/calloy.esm.js` + `dist/calloy.css`. Entry: `calloy.createCalendar(host, { data, onCommit, maxSerializedBytes, maxItems, ... })`. Month, Week, Day, and Agenda views, recurring events and tasks, multi-timezone DST handling, built-in Undo, and ICS import/export.
+
+## Theming & Framework Adapters
+
+- **Unified theming:** Set `data-lightmetal-theme="auto|light|dark"` on any ancestor (or omit it to follow system preference). All stylesheets follow it without a shared JS theme runtime.
+- **React / Vue adapters (optional peer deps):**
+  - `lightmetal/adapters/react/index.js`: `LightmetalEditor`, `MaidenEditor`
+  - `lightmetal/adapters/vue/index.js`: `LightmetalEditor`, `MaidenEditor`
+
+## Documentation
+
+- [README.md](README.md): Quickstarts (CDN and npm), library overview, theming, and development commands.
+- [docs/reference.md](docs/reference.md): Full HTML and Markdown editor API, toolbar actions, images, tables, skins, safety boundaries, and browser limits.
+- [docs/frameworks.md](docs/frameworks.md): React and Vue adapter props, refs, SSR, and local demo setup.
+- [docs/MeltDown.md](docs/MeltDown.md): MeltDown parser API, supported Markdown syntax, and highlighting hook.
+- [docs/poliSH.md](docs/poliSH.md): poliSH languages, themes, selective imports, and ANSI conversion.
+- [docs/Etch.md](docs/Etch.md): Etch sketch editor API, layers, imports, exports, and embedding.
+- [docs/CALloy.md](docs/CALloy.md): CALloy planner calendar options, instance methods, theming, and limits.
+- [docs/CALloy-format.md](docs/CALloy-format.md): Saved format, recurrence, and ICS interoperability.
+- [docs/poliSH-grammars.md](docs/poliSH-grammars.md): Custom language definitions and tokenization.
+- [docs/markdown-commands.md](docs/markdown-commands.md): MaiDEn command and image editing rules.
+- [docs/markdown-syntax.md](docs/markdown-syntax.md): MaiDEn syntax recognition.
+- [llms-full.txt](llms-full.txt): Single-file concatenation of the public guides above.

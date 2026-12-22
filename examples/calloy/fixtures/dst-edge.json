@@ -1,0 +1,144 @@
+{
+  "format": "CALloy",
+  "version": 3,
+  "uid": "a1b2c3d4-0000-4fff-8000-000000000001",
+  "settings": {
+    "timezone": "America/New_York",
+    "firstDayOfWeek": 0,
+    "defaultView": "month",
+    "dayStartHour": 0,
+    "dayEndHour": 24,
+    "slotMinutes": 15,
+    "termStart": null,
+    "termEnd": null,
+    "hideCompleted": false,
+    "zoneDisplay": "document",
+    "locale": "en-US"
+  },
+  "categories": [
+    {
+      "id": "c_dst",
+      "name": "DST edge cases",
+      "color": "indigo",
+      "order": 0
+    },
+    {
+      "id": "c_tz",
+      "name": "Other zones",
+      "color": "teal",
+      "order": 1
+    }
+  ],
+  "events": [
+    {
+      "id": "e_gap",
+      "title": "Spring forward: 02:30 does not exist on 03-14",
+      "description": "Daily 02:30–03:45 America/New_York across the 2027-03-14 gap: the 03-14 occurrence starts at 03:30 EDT and keeps its 75 minutes",
+      "categoryId": "c_dst",
+      "color": null,
+      "start": "2027-03-13T07:30:00Z",
+      "end": "2027-03-13T08:45:00Z",
+      "zone": "America/New_York",
+      "allDay": false,
+      "recurrence": {
+        "freq": "daily",
+        "interval": 1,
+        "until": "2027-03-15",
+        "localStart": "2027-03-13T02:30",
+        "localEnd": "2027-03-13T03:45"
+      },
+      "exdates": [],
+      "overrides": {}
+    },
+    {
+      "id": "e_fold",
+      "title": "Fall back: 01:30 happens twice",
+      "description": "2027-11-07 America/New_York fold — the FIRST 01:30 (EDT)",
+      "categoryId": "c_dst",
+      "color": null,
+      "start": "2027-11-07T05:30:00Z",
+      "end": "2027-11-07T07:30:00Z",
+      "zone": "America/New_York",
+      "allDay": false,
+      "recurrence": null,
+      "exdates": [],
+      "overrides": {}
+    },
+    {
+      "id": "e_fold_second",
+      "title": "Fall back: the second 01:30",
+      "description": "2027-11-07 America/New_York fold — the SECOND 01:30 (EST), stored exactly",
+      "categoryId": "c_dst",
+      "color": null,
+      "start": "2027-11-07T06:30:00Z",
+      "end": "2027-11-07T07:30:00Z",
+      "zone": "America/New_York",
+      "allDay": false,
+      "recurrence": null,
+      "exdates": [],
+      "overrides": {}
+    },
+    {
+      "id": "e_spanning",
+      "title": "Spans the transition (3 hours elapsed)",
+      "description": "00:30–02:30 across fall back",
+      "categoryId": "c_dst",
+      "color": null,
+      "start": "2027-11-07T04:30:00Z",
+      "end": "2027-11-07T07:30:00Z",
+      "zone": "America/New_York",
+      "allDay": false,
+      "recurrence": null,
+      "exdates": [],
+      "overrides": {}
+    },
+    {
+      "id": "e_lordhowe",
+      "title": "Lord Howe 30-minute DST gap",
+      "description": "Daily 02:15–03:00 in Australia/Lord_Howe across the 2027-10-03 gap (02:00 → 02:30)",
+      "categoryId": "c_tz",
+      "color": null,
+      "start": "2027-10-01T15:45:00Z",
+      "end": "2027-10-01T16:30:00Z",
+      "zone": "Australia/Lord_Howe",
+      "allDay": false,
+      "recurrence": {
+        "freq": "daily",
+        "interval": 1,
+        "until": "2027-10-04",
+        "localStart": "2027-10-02T02:15",
+        "localEnd": "2027-10-02T03:00"
+      },
+      "exdates": [],
+      "overrides": {}
+    },
+    {
+      "id": "e_chatham",
+      "title": "Chatham quarter-hour offset (+13:45)",
+      "description": "Pacific/Chatham, 00:00–01:00 local (+13:45)",
+      "categoryId": "c_tz",
+      "color": null,
+      "start": "2027-01-14T10:15:00Z",
+      "end": "2027-01-14T11:15:00Z",
+      "zone": "Pacific/Chatham",
+      "allDay": false,
+      "recurrence": null,
+      "exdates": [],
+      "overrides": {}
+    },
+    {
+      "id": "e_apia",
+      "title": "Apia skipped a whole calendar day (2011-12-30)",
+      "description": "Date-only value placed by string, never through an instant",
+      "categoryId": "c_tz",
+      "color": null,
+      "start": "2011-12-30",
+      "end": "2011-12-30",
+      "allDay": true,
+      "recurrence": null,
+      "exdates": [],
+      "overrides": {}
+    }
+  ],
+  "tasks": []
+}

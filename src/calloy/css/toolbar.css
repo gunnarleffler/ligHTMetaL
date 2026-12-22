@@ -1,0 +1,336 @@
+/* toolbar.css — a compact Google-calendar-shaped control row. Wide mode: the sidebar toggle and
+   Today/‹/› at the left, the date heading inline after them, the segmented view switcher and the
+   gear (Hide completed, zone controls, ICS) at the right. Narrow mode (narrow.css) swaps the
+   segmented control for the compact dropdown and re-flows the heading onto its own line.
+   Everything colours from tokens, so host overrides (smoke check 1) reach it. */
+.ntcal-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 4px 0;
+}
+.ntcal-navgroup { display: flex; gap: 2px; }
+.ntcal-dayarrows { display: none; gap: 2px; }
+.ntcal-btn,
+.ntcal-zonechip {
+  border: 1px solid var(--ntcal-border);
+  border-radius: var(--ntcal-radius);
+  padding: 3px 8px;
+  font-size: 0.8125rem;
+  color: var(--ntcal-text-1);
+  background: var(--ntcal-surface);
+  min-height: 30px;
+}
+.ntcal-btn { min-width: 30px; }
+
+/* The heading: the largest text in the shell (base.css sets the smaller default; this file
+   imports after it). Wide mode it sits inline in the toolbar row after the navigation, and its
+   right margin pushes the trailing controls to the far end; it truncates rather than pushing
+   anything off a narrow host. Narrow mode re-flows it onto its own line (narrow.css). */
+.ntcal-title {
+  margin: 0 8px 0 4px;
+  min-width: 0;
+  font-size: 1.25rem;
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ntcal-btn--active { background: var(--ntcal-surface-2); font-weight: 600; }
+
+/* --- the view menu button + popup (§5.5) ----------------------------------------------------- */
+
+/* The dropdown is the narrow-mode shape of the view switcher: hidden at wide widths, where the
+   segmented control below is shown instead, and back in narrow mode (narrow.css). */
+.ntcal-viewmenu { position: relative; display: none; }
+.ntcal--narrow .ntcal-viewmenu { display: inline-flex; }
+
+/* The segmented view switcher (wide mode): one bordered pill holding the four view buttons,
+   hairline dividers between them, the active view filled via the shared .ntcal-btn--active
+   rule. Plain buttons in the tab order — picking goes straight through handlers.setView, no
+   popup hop. */
+.ntcal-viewseg {
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid var(--ntcal-border);
+  border-radius: var(--ntcal-radius);
+  background: var(--ntcal-surface);
+  overflow: hidden;
+}
+.ntcal-viewseg-btn {
+  border: 0;
+  min-height: 30px;
+  padding: 3px 10px;
+  background: transparent;
+  color: var(--ntcal-text-1);
+  font: inherit;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ntcal-viewseg-btn + .ntcal-viewseg-btn { border-left: 1px solid var(--ntcal-border); }
+.ntcal-viewseg-btn:hover { background: var(--ntcal-surface-2); }
+.ntcal--narrow .ntcal-viewseg { display: none; }
+
+.ntcal-viewtrigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* The chevron: a CSS-drawn corner, not a glyph — same stroke in both themes, no font dependency. */
+.ntcal-viewtrigger::after {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-top: -3px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  opacity: 0.7;
+  transform: rotate(45deg);
+}
+.ntcal-viewtrigger[aria-expanded='true']::after { margin-top: 3px; transform: rotate(225deg); }
+
+/* The popup anchors to the trigger (position: relative on the wrapper), so it is viewport-safe
+   at any container width and needs no positioning JS. It grows RIGHTWARDS (`left: 0`): the menu
+   is the first of the toolbar's trailing controls, so its trigger is never the right-most item —
+   and on a narrow host, where the title takes its own row and the controls wrap, a right-anchored
+   popup grew off the LEFT edge (measured: -9px at 390). z-index stays below the sheet layer (40). */
+.ntcal-viewoptions {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 30;
+  min-width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px;
+  background: var(--ntcal-surface);
+  border: 1px solid var(--ntcal-border);
+  border-radius: var(--ntcal-radius);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.15);
+}
+
+/* One radio-dot per option: the check state is `aria-checked`, painted from tokens. */
+.ntcal-viewopt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: calc(var(--ntcal-radius) - 2px);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ntcal-viewopt:hover { background: var(--ntcal-surface-2); }
+.ntcal-viewopt::before {
+  content: '';
+  flex: none;
+  width: 0.875em;
+  height: 0.875em;
+  border: 2px solid var(--ntcal-border);
+  border-radius: 50%;
+}
+.ntcal-viewopt[aria-checked='true'] { font-weight: 600; }
+.ntcal-viewopt[aria-checked='true']::before {
+  border-color: var(--ntcal-accent);
+  background: radial-gradient(circle, var(--ntcal-accent) 45%, transparent 55%);
+}
+
+.ntcal-zonechip { font-size: 0.75rem; color: var(--ntcal-text-2); }
+
+/* ------------------------------------------------------------------------------------------------
+   The gear dropdown: one toolbar button holding the Hide-completed toggle, the zone chip, the
+   calendar-zone link and the ICS button. The popup anchors to the toolbar's right edge — not to the trigger: at a narrow
+   host the toolbar wraps and the trigger can sit mid-row, and the view-menu round proved a
+   trigger-relative right anchor overflows the viewport's left edge (measured −9px at 390).
+   `width: max-content` with a `max-width` guard keeps a long chip label ("Showing EST
+   (planner: …)") from forcing the popup past the viewport; its row wraps instead. The toolbar
+   is the positioning context. */
+.ntcal-toolbar { position: relative; }
+
+.ntcal-gearbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  padding: 3px 6px;
+}
+/* The icon is a mask, not a background image: currentColor tints it in both themes and with the
+   button's own colour states. */
+.ntcal-gearicon {
+  display: block;
+  width: 16px;
+  height: 16px;
+  background-color: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' d='M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' d='M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.ntcal-gearmenu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  width: max-content;
+  min-width: 220px;
+  max-width: min(320px, calc(100vw - 16px));
+  padding: 4px;
+  background: var(--ntcal-surface);
+  border: 1px solid var(--ntcal-border);
+  border-radius: var(--ntcal-radius);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.15);
+}
+
+/* Every control in the popup reads as one row. The Hide-completed row, the chip, the zone link
+   and the ICS button keep their own classes, handlers and accessible names; only their box
+   changes. The global
+   :where(.ntcal button:focus-visible) ring (base.css) applies to each row unchanged. */
+.ntcal-gearmenu > button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: calc(var(--ntcal-radius) - 2px);
+  background: transparent;
+  font: inherit;
+  font-size: 0.875rem;
+  color: var(--ntcal-text-1);
+  text-align: left;
+  cursor: pointer;
+}
+.ntcal-gearmenu > button:hover { background: var(--ntcal-surface-2); }
+
+/* The chip is a state readout, not a label: smaller muted type (its old toolbar look) and it
+   wraps rather than forcing the popup wider. */
+.ntcal-gearmenu > .ntcal-zonechip {
+  font-size: 0.8125rem;
+  color: var(--ntcal-text-2);
+  white-space: normal;
+}
+
+/* --- sidebar collapse toggle + hours-lock button -------------------------------------------------- */
+
+/* The toggle is the toolbar's left-most control (wide mode). Its icon is a bordered box with a
+   filled left column — a drawn panel, currentColor-tinted like the gear, no font dependency. */
+.ntcal-sidebartoggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 6px;
+}
+.ntcal-sidebartoggle::before {
+  content: '';
+  flex: none;
+  width: 15px;
+  height: 12px;
+  border: 1.5px solid currentColor;
+  border-radius: 3px;
+  background: linear-gradient(to right, currentColor 0 3px, transparent 3px) no-repeat;
+}
+/* Collapsed: the box keeps its frame, the column empties — the state reads without aria. */
+.ntcal--sidebar-collapsed .ntcal-sidebartoggle::before {
+  background: linear-gradient(to right, transparent 0 3px, currentColor 3px) no-repeat;
+}
+
+/* The hours-lock button sits in the top-right corner of the calendar view (Week/Day only).
+   The padlock is a currentColor mask, same technique as the gear icon. */
+.ntcal-view { position: relative; }
+.ntcal-lockbtn {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 6px;
+  background: var(--ntcal-surface);
+  border-color: var(--ntcal-border);
+  box-shadow: var(--ntcal-shadow);
+}
+.ntcal-lockbtn[hidden] { display: none; }
+.ntcal-lockbtn::before {
+  content: '';
+  flex: none;
+  width: 14px;
+  height: 14px;
+  background-color: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' d='M6 10V7a6 6 0 1 1 12 0v3h1a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2zm2 0h8V7a4 4 0 1 0-8 0z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' d='M6 10V7a6 6 0 1 1 12 0v3h1a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2zm2 0h8V7a4 4 0 1 0-8 0z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+/* ------------------------------------------------------------------------------------------------
+   Control hierarchy (roles from tokens.css). One emphasis per tier so the toolbar reads at a
+   glance: Today is blue-outlined on a light tint, the ‹ › / day arrows and the sidebar toggle are
+   teal icons on translucent teal, the view switcher's active view is solid teal with the
+   on-accent-coloured label — and everything else (gear, lock, Hide-completed) stays neutral, so
+   settings never compete with navigation. Placed last in the file so these single-class role
+   rules land after the neutral .ntcal-btn / .ntcal-viewseg-btn defaults they refine. */
+
+/* Today: blue outline, lightly tinted blue fill, blue label. */
+.ntcal-btn--today {
+  color: var(--ntcal-today-blue);
+  border-color: var(--ntcal-today-blue);
+  background: var(--ntcal-today-fill);
+}
+.ntcal-btn--today:hover { background: var(--ntcal-today-fill-hover); }
+
+/* Period arrows, narrow-week day arrows, sidebar collapse toggle: teal icon on translucent
+   teal. The border goes transparent so the tinted shape keeps the same box as its neutral
+   neighbours without a grey ring fighting the fill. */
+.ntcal-navarrow,
+.ntcal-sidebartoggle {
+  color: var(--ntcal-teal);
+  background: var(--ntcal-teal-fill);
+  border-color: transparent;
+}
+.ntcal-navarrow:hover,
+.ntcal-sidebartoggle:hover { background: var(--ntcal-teal-fill-hover); }
+
+/* View switcher: inactive views stay neutral and turn teal on hover; the active view is solid
+   teal with the always-white --ntcal-on-teal-solid label — the highest emphasis in the row.
+   The solid pair (not --ntcal-teal, which flips light in dark themes, and not
+   --ntcal-on-accent, which dark hosts re-point for their own link buttons) keeps the white
+   label ≥4.5:1 on the fill in both themes. Specificity here (two classes) beats both the
+   neutral .ntcal-btn--active and the plain :hover above, and the aria-pressed selector keeps
+   it correct on the segmented buttons before JS syncs the class. */
+.ntcal-viewseg-btn:hover { color: var(--ntcal-teal); background: var(--ntcal-teal-fill); }
+.ntcal-viewseg-btn.ntcal-btn--active,
+.ntcal-viewseg-btn[aria-pressed='true'] {
+  background: var(--ntcal-teal-solid);
+  color: var(--ntcal-on-teal-solid);
+}
+.ntcal-viewseg-btn.ntcal-btn--active:hover,
+.ntcal-viewseg-btn[aria-pressed='true']:hover { background: var(--ntcal-teal-solid-hover); color: var(--ntcal-on-teal-solid); }
+
+/* "+n more" (chip overflow) is the one interactive control inside the event chips, in all
+   three grid views. month.css and timegrid.css give it the muted neutral treatment; this shared
+   rule — imported after both (calendar.css) — restyles it teal + semibold for every view at
+   once, so the escape hatch always reads as an action rather than as content. Layout, sizing
+   and hover from the view files stay; only colour and weight change. */
+.ntcal-more,
+.ntcal-tg-more,
+.ntcal-tg-allday-more {
+  color: var(--ntcal-teal);
+  font-weight: 600;
+}

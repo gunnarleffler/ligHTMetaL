@@ -1,0 +1,142 @@
+/* agenda.css — the Agenda list (spec §5.5). */
+
+.ntcal-agenda {
+  border: 1px solid var(--ntcal-border);
+  border-radius: var(--ntcal-radius);
+  background: var(--ntcal-surface);
+  overflow: hidden;
+}
+
+.ntcal-agenda-nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 8px;
+  background: var(--ntcal-surface-2);
+  border-bottom: 1px solid var(--ntcal-border);
+}
+
+.ntcal-agenda-filter {
+  margin-left: auto;
+  display: inline-flex;
+  border: 1px solid var(--ntcal-border);
+  border-radius: var(--ntcal-radius);
+  overflow: hidden;
+  background: var(--ntcal-surface);
+}
+.ntcal-agenda-filter-btn {
+  padding: 4px 10px;
+  font-size: 0.8125rem;
+  color: var(--ntcal-text-1);
+  background: transparent;
+}
+.ntcal-agenda-filter-btn + .ntcal-agenda-filter-btn {
+  border-left: 1px solid var(--ntcal-border);
+}
+.ntcal-agenda-filter-btn:hover {
+  color: var(--ntcal-teal);
+  background: var(--ntcal-teal-fill);
+}
+.ntcal-agenda-filter-btn.ntcal-btn--active,
+.ntcal-agenda-filter-btn[aria-pressed='true'] {
+  background: var(--ntcal-teal-solid);
+  color: var(--ntcal-on-teal-solid);
+}
+.ntcal-agenda-filter-btn.ntcal-btn--active:hover,
+.ntcal-agenda-filter-btn[aria-pressed='true']:hover {
+  background: var(--ntcal-teal-solid-hover);
+  color: var(--ntcal-on-teal-solid);
+}
+
+/* §6.5: the days are an `ol` (view-agenda.js); it is a plain block, not a numbered list. */
+.ntcal-agenda-days { list-style: none; margin: 0; padding: 0; }
+
+.ntcal-agenda-day { border-top: 1px solid var(--ntcal-line); }
+/* §11.6#33: not `:first-of-type`. The day `li`s are the only children of
+   `.ntcal-agenda-days`, so `:first-child` is exactly the first day — the one that sits
+   directly under the nav bar, which already draws its own border-bottom. */
+.ntcal-agenda-day:first-child { border-top: 0; }
+
+.ntcal-agenda-dayhead {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+  padding: 5px 8px;
+  font-size: 0.8125rem;
+  background: var(--ntcal-surface-2);
+}
+.ntcal-agenda-daylabel { font-weight: 600; }
+.ntcal-agenda-daycount { font-weight: 400; color: var(--ntcal-text-2); }
+
+.ntcal-agenda-list { list-style: none; margin: 0; padding: 0; }
+
+.ntcal-agenda-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--ntcal-hit);
+  padding: 0 8px;
+  border-top: 1px solid var(--ntcal-line);
+}
+.ntcal-agenda-row:first-child { border-top: 0; }
+
+.ntcal-agenda-time {
+  flex: 0 0 5.5em;
+  font-size: 0.75rem;
+  color: var(--ntcal-text-2);
+}
+.ntcal-agenda-dot {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--c, var(--ntcal-default-color));
+}
+.ntcal-agenda-check { flex: 0 0 auto; width: 18px; height: 18px; }
+.ntcal-agenda-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 6px 2px;
+  text-align: left;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ntcal-agenda-recur { color: var(--ntcal-text-2); }
+.ntcal-agenda-overflow { padding: 0 4px; color: var(--ntcal-text-2); }
+
+.ntcal-agenda-row--done .ntcal-agenda-title { text-decoration: line-through; }
+.ntcal-agenda-row--done { color: var(--ntcal-text-3); }
+
+/* §5.5/A-33: a row dated before today, once the range has been extended back past it. Same
+   modifier shape as --done: dimmed token colours and a faint inset edge — no new colours, so the
+   dark theme follows the host tokens automatically. The row stays fully actionable. */
+.ntcal-agenda-row--past {
+  color: var(--ntcal-text-3);
+  box-shadow: inset 3px 0 0 var(--ntcal-line-strong);
+}
+.ntcal-agenda-row--past .ntcal-agenda-dot { opacity: 0.45; }
+.ntcal-agenda-row--past .ntcal-agenda-title { color: var(--ntcal-text-2); }
+
+/* §10.5/A-12 (plan T-14): an unfinished task past its due time. The danger token colours the
+   "Overdue" marker text and draws a faint inset edge on the row — the same modifier shape as
+   --past, with the semantic danger colour. Completed rows never carry this modifier. */
+.ntcal-agenda-row--overdue { box-shadow: inset 3px 0 0 var(--ntcal-danger); }
+.ntcal-agenda-overdue {
+  flex: 0 0 auto;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ntcal-danger);
+}
+
+.ntcal-agenda-day--overdue .ntcal-agenda-dayhead {
+  background: color-mix(in oklab, var(--ntcal-danger) 10%, var(--ntcal-surface-2));
+  color: var(--ntcal-danger);
+}
+.ntcal-agenda-day--overdue .ntcal-agenda-daycount { color: var(--ntcal-danger); }
+
+.ntcal-agenda-empty { margin: 0; padding: 6px 8px 8px; font-size: 0.8125rem; color: var(--ntcal-text-3); }
+.ntcal-agenda-empty--tasks { padding: 16px 12px; }
+.ntcal-agenda-refine { margin: 0; padding: 6px 8px; font-size: 0.75rem; color: var(--ntcal-text-2); }

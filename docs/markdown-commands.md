@@ -1,10 +1,9 @@
 # Markdown source commands
 
 Command selection, editing and state rules for headings, inline formatting,
-code/link/image templates, lists/tasks/quotes, writing keys, tables, toolbar
-separators and shortcuts. See
-[the specification](specs/markdown-editor-spec.md) for deferred scope and
-[syntax rules](markdown-syntax.md) for recognition.
+code/link templates, images and image files, lists/tasks/quotes, writing keys,
+tables, toolbar separators and shortcuts. See [syntax rules](markdown-syntax.md)
+for recognition.
 
 ## Bold, Italic, and Strike-through
 
@@ -168,11 +167,44 @@ bindings. Refused commands do not notify or add history. Custom result/state
 callbacks retain their own behavior. Link remains an insertion command, not a
 pressed-state toggle or existing-link editing UI.
 
-## Image templates and existing URLs (M4)
+## Images
 
 `image` appears beside Link in the default toolbar. Explicit `actions` arrays
-can include or omit it, and it can be bound to a keyboard-only shortcut. There is
-no default image shortcut; the existing four default bindings stay unchanged.
+can include or omit it. There is no default image shortcut; the four default
+bindings stay unchanged. The button and a bound shortcut work differently. The
+button opens a picker for new images. A shortcut keeps the quick source template.
+
+### The Image button
+
+Outside an existing image, Image opens an **Insert Image** popover with
+**Upload** and **URL** tabs. Browse for one file or, with `dragDrop` on, drop one
+or more files on the Upload tab. URL takes an image address. Both tabs share an
+optional **Alt Text** field. Highlighted text fills in the URL field, and the new
+image replaces it.
+
+The popover remembers where it opened. Escape, Cancel, or a second click on
+Image closes it, restores the source selection, and returns focus to the button. In Fullscreen, Escape closes
+the popover first. An outside click closes it without moving focus. Errors appear
+inside the popover, so you can fix the input and try again. A successful insertion
+closes the popover and leaves the caret after the image.
+
+Upload shows "Processing image…" while it reads or uploads a file. Cancel and
+Escape keep working. Closing the popover, or changing source while it is open,
+throws away a late result.
+
+URL accepts HTTP(S), protocol-relative, and relative addresses, plus `blob:` URLs
+from the editor's own origin. With `allowBase64` on, it also accepts base64 JPEG,
+PNG, GIF, and WebP data URLs within `maxSize`. Empty Alt Text works differently
+per tab: Upload falls back to the file name, while URL leaves it empty, as in
+`![](photo.png)`.
+
+The [`images` settings](reference.md#maiden-images) shape the popover.
+`allowURL: false` hides the URL tab. Upload needs `allowBase64` or an `onInsert`
+hook. If neither tab can work, or `enabled` is `false`, the button is disabled.
+
+### Image shortcuts
+
+Bind `image` to keep the quick, prompt-free template:
 
 ```js
 maiden.init({
@@ -182,42 +214,63 @@ maiden.init({
 });
 ```
 
-Outside an existing image, Image inserts `![image](https://www.example.com/image.png)`
+Outside an existing image, the shortcut inserts `![image](https://www.example.com/image.png)`
 at a caret. With selected single-line text, it replaces the selection with
 `![image](selected-url)`.
 The text supplies the **destination**, not the alt label. The label stays `image`;
 edit it directly in source. The inserted URL stays selected for immediate
-replacement. There is no prompt, picker, preview, resource probe, or upload.
+replacement. The shortcut never opens the popover. It does nothing when
+`images.enabled` or `images.allowURL` is `false`.
 
 Selected URL text is trimmed at its edges. HTTP(S), protocol-relative URLs, and
 relative paths are accepted without changing their spelling or adding a scheme.
 For example, `www.example.com/a.png` remains a relative path, not an inferred HTTPS
 address. Syntax validation uses an inert HTTP base, not the demo document's
 `file:` origin; it never sends a request. Data/blob/file/mailto and other schemes,
-malformed URLs, whitespace-only selected URLs, and interior ASCII controls are refused with a
-toolbar note. This does not authenticate image bytes or rewrite URLs typed manually.
+malformed URLs, whitespace-only selected URLs, and interior ASCII controls are
+refused with a toolbar note. Use the popover's URL tab for base64 or `blob:`
+destinations.
 
-Spaces or parentheses use an angle-wrapped destination, for example
-`![image](<photo (large).png>)`. Backslashes, angle brackets, and ampersands receive
-Markdown escapes so decoding preserves the selected destination. The selected
-replacement range excludes the angle wrapper but includes any necessary escapes.
-Outer selected whitespace is replaced with the template, not kept outside it.
+### Destinations and alt text
 
-Inside a recognized inline image, Image selects its destination instead of
-inserting a template. A selection wholly inside the image, including its entire
-source, works too. For nested images, the smallest containing inline image wins.
-The selected URL includes its source escapes/entities but not surrounding angle
-brackets. Empty destinations leave a caret in the URL slot. Alt text, optional
-titles, and surrounding source stay untouched, including container prefixes and
-soft lines. Carets immediately before or after the image still insert a template.
-Selections that cross an image boundary remain protected.
+Every insertion path writes destinations the same way. Spaces or parentheses
+use an angle-wrapped destination, for example `![image](<photo (large).png>)`.
+Backslashes, angle brackets, ampersands, and pipes receive Markdown escapes, so
+decoding preserves the destination and a pipe can't split a table cell. After a
+shortcut insertion, the selected range excludes the angle wrapper but includes any
+needed escapes. Outer selected whitespace is replaced with the template, not kept
+outside it.
+
+Alt text from the popover or a file name stays literal. Markdown punctuation such
+as `*`, `_`, `[`, and `` ` `` gets a backslash, so `my_photo.png` becomes
+`![my\_photo](…)`.
+
+### Existing image URLs
+
+Inside a recognized inline image, the button and a bound shortcut select its
+destination instead of inserting anything. A selection wholly inside the image,
+including its entire source, works too. For nested images, the smallest containing
+image wins. The selected URL includes its source escapes/entities but not
+surrounding angle brackets. Empty destinations leave a caret in the URL slot. Alt
+text, optional titles, and surrounding source stay untouched, including container
+prefixes and soft lines. Carets immediately before or after the image count as
+outside it. Selections that cross an image boundary remain protected. With
+`allowURL: false`, the button is disabled here and a shortcut does nothing.
 
 Selecting alone does not rewrite the editing DOM, notify `onChange`, or create an
 undo step. Repeating selects the same URL without nesting templates. Typing edits
 source directly through native editing and history; it does not automatically
 escape or validate the replacement. Existing manually typed URLs are not filtered
-by the insertion URL policy. Reference images remain protected: Image does not
-select or change a shared definition. Edit those destinations directly in source.
+by the insertion URL policy.
+
+For a resolved reference image (`![alt][label]`, `![label][]`, or `![label]`),
+Image jumps to and selects the URL in the first matching definition. Typing there
+changes the shared destination for **every image or link** that uses that label.
+The label, alt text, title, and later duplicate definitions stay untouched. To
+change just one image, give it its own reference or use an inline image. The Link
+command does not jump to reference definitions.
+
+### Guards, history, and state
 
 The shared insertion guards protect container/task prefixes, literal blocks,
 partial inline literals, reference definitions, and existing links/images. Whole
@@ -229,20 +282,71 @@ literal blocks, and task markers before editing.
 Each successful insertion sends one `onChange` and uses one native undo step.
 Refused commands do not notify or add history. Composition, custom result/state
 callbacks, keyboard ownership, teardown, and iframe behavior follow the existing
-command rules. Image has no pressed-state toggle. Button state reflects insertion
-or existing-URL selection eligibility; insertion URL validation happens on invocation.
+command rules. Image has no pressed-state toggle. Button state reflects the
+`images` settings and whether an image can go at the selection; URL checks happen
+when you insert. Use native Undo to remove an image.
 
-Shared reference-image editing is deferred to a possible future enhancement, not
-required for M4. Reference images remain protected. Image-file picking, image
-paste/drop, uploads, base64 embedding, and advanced table conversion are also
-future nice-to-haves, not M4 requirements. Revisit them only with separate agreement. This slice adds no image form or cancellation workflow;
-use native Undo to reverse insertion. It does not change the Link command.
+### Image files
+
+You can paste or drop image files into the source in source-only or Side-by-side
+view. Preview-only view ignores them. JPEG, PNG, GIF, and WebP files up to 2 MiB
+work by default. A missing MIME type falls back to the file name's extension. These
+checks look at the type and size only; they don't inspect the bytes.
+
+Without an `onInsert` hook, each file goes into the source as a base64 data URL.
+With a hook, the image uses the URL your app returns. See
+[MaiDEn images](reference.md#maiden-images) for the settings and hook.
+
+**Paste** inserts the first image file on the clipboard and replaces the
+selection. If the clipboard also contains nonblank plain text and an HTML or RTF
+version, MaiDEn pastes the plain text instead. Clipboards with no image file paste
+as plain text, as before. An unsupported image type, such
+as SVG or BMP, shows a toolbar note. With `paste: false`, or with no way to store
+files, image files are ignored and any text pastes as usual.
+
+**Drop** inserts every dropped file at the drop point, in drop order. The images
+sit side by side on one line, as in `![a](…)![b](…)`. A file that fails—wrong
+type, too large, or a failed upload—is skipped, and the rest keep going. The
+toolbar then shows the first error. Drops outside the source text are ignored, and so is every drop with
+`dragDrop: false`. Text drops stay blocked.
+
+Files go one at a time, so uploads finish in order. Each successful file is its own
+edit, with one native Undo step and one `onChange` call. Alt text comes from the
+file name without its extension, or `image` if there is no name. Before reading or
+uploading anything, the editor checks that an image can go at the saved point. If
+it can't, the toolbar explains why and no work starts. After each insertion, focus
+returns to the source with the caret after the image.
+
+The insertion point is saved when you paste or drop. If source changes before a
+file is ready, the editor stops the queue and ignores late results. Starting
+composition, switching to preview-only, replacing the queue with an explicit
+Image action, and destroying the editor also stop it. Images already inserted
+stay. Moving the caret, toggling Fullscreen or Side-by-side, and opening Help
+preserve the batch. An image that's ready while Help is open waits for it to close.
+While a paste or drop is in progress, another image paste or drop shows a note and
+leaves the first batch running.
+
+Code can insert a file too:
+
+```js
+const ok = await editor.insertImage(file);
+```
+
+`insertImage(file)` follows the paste rules for one file. It replaces the current
+or last saved source selection, or adds the image at the end. It resolves to `true`
+or `false` and shows no note for its own result. It closes an open Image popover
+and stops any running paste or drop queue.
+
+### Not included
+
+The editor never fetches, decodes, or probes an image to check it, so a passing
+URL or file may still fail to load. Advanced table conversion remains deferred.
 
 ## Help, preview, and fullscreen (M5)
 
 `fullscreen` (Fullscreen) appears before Help by default. It toggles a fixed
 viewport layout, not the browser Fullscreen API, and works in source or preview.
-Escape exits unless Help or the table picker handles it first. It preserves
+Escape exits unless Help, the Image popover, or the table picker handles it first. It preserves
 source DOM/selection/history and restores editor/page scroll. Destroy removes
 owned layout/scroll-lock classes. Only one instance per document expands at a
 time. Iframes fill their own document; outer-frame expansion is app-owned.

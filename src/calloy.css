@@ -1,0 +1,16 @@
+/* ligHTMetaL::CALloy — standalone planner calendar styles. */
+@import 'calloy/css/tokens.css';
+@import 'calloy/css/base.css';
+@import 'calloy/css/grid.css';
+@import 'calloy/css/month.css';
+@import 'calloy/css/timegrid.css';
+@import 'calloy/css/agenda.css';
+@import 'calloy/css/toolbar.css';
+@import 'calloy/css/sidebar.css';
+/* sheet.css imports AFTER toolbar.css on purpose: toolbar.css's neutral `.ntcal-btn` base
+   (0,1,0) would otherwise come later at equal specificity and strip the sheet's semantic
+   button colours (mint Save etc.) in the cascade. */
+@import 'calloy/css/sheet.css';
+@import 'calloy/css/ics.css';
+@import 'calloy/css/narrow.css';
+@import 'calloy/css/print.css';

@@ -1,0 +1,68 @@
+/* base.css — inheritance contract (spec §9.1). Declares no font family, no root font size,
+   no page background. Text inherits from the host. */
+.ntcal {
+  /* Load-bearing (§9.1, §6.2): the sheet overlay is `position: absolute; inset: 0`, so the
+     component root must be its containing block — otherwise it resolves against the viewport
+     and covers the page instead of the component. */
+  position: relative;
+  color: var(--ntcal-text-1);
+  background: transparent;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  /* No `color-scheme` here: it must inherit from the host page (§9.3, §11.6#32). */
+}
+
+/* Base resets, zeroed with :where() (spec §11.6#31): an element-qualified reset like
+   `.ntcal button` (0,1,1) would beat single-class rules like `.ntcal-chip` (0,1,0)
+   regardless of source order. :where() keeps the reset author-origin (so it still
+   beats UA styles) at specificity (0,0,0). */
+:where(.ntcal *, .ntcal *::before, .ntcal *::after) { box-sizing: border-box; }
+
+:where(.ntcal button) {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+:where(.ntcal button:focus-visible, .ntcal [tabindex]:focus-visible) {
+  outline: var(--ntcal-focus-ring);
+  outline-offset: 1px;
+}
+
+.ntcal-title { margin: 0; font-size: 1.0625rem; font-weight: 600; }
+
+.ntcal-status,
+.ntcal-notice { font-size: 0.8125rem; color: var(--ntcal-text-2); padding: 4px 0; }
+/* Keep the live region mounted, but reserve no space while it is empty (§6.6). */
+.ntcal-status:empty { padding: 0; }
+.ntcal-notice-line { margin: 0; }
+.ntcal-placeholder { color: var(--ntcal-text-2); padding: 24px 4px; }
+
+.ntcal-truncated { color: var(--ntcal-danger); }
+
+/* §7.7 `⚠ past term end`: a hand-written `until` past the term end still renders every
+   occurrence ("renders up to `until`"); this mark says why the series runs past the term.
+   A flag, never a filter — like the outside-hours marker, it hides no data. Warning token,
+   so the host's dark theme carries through. */
+.ntcal-past-term { color: var(--ntcal-warning); }
+
+/* The action button in the status line. It lives here, not in sheet.css, because it
+   is part of the status region this file also styles. */
+.ntcal-status-action {
+  margin-left: 8px;
+  font: inherit;
+  font-size: 0.8125rem;
+  padding: 2px 8px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* The one `!important` in the bundle. It is load-bearing: `.ntcal--narrow
+   .ntcal-dayarrows { display: flex }` is author-origin and would beat the UA's
+   `[hidden]` rule, showing the arrows in the month view where they are hidden. */
+.ntcal [hidden] { display: none !important; }

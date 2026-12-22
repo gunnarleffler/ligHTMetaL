@@ -1,0 +1,177 @@
+/* sidebar.css — the wide-mode sidebar shell: "+ New event", a mini-month navigator and the
+   category visibility checkboxes (render.js frame: sidebar | main column). Every colour comes
+   from tokens, and the swatch re-uses the palette contract from grid.css: the `[data-color]`
+   rules set `--c`, so a swatch is just `background: var(--c)` — no hex anywhere in this file.
+   Narrow mode collapses it by default and renders it as a full-width strip when the user
+   opens it (narrow.css); collapsed mode zeroes its box while the toolbar toggle's
+   aria-expanded mirrors the state (render.js). */
+
+/* --- frame ------------------------------------------------------------------------------------ */
+
+.ntcal-shellframe {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.ntcal-maincol { flex: 1 1 auto; min-width: 0; }
+
+.ntcal-sidebar {
+  flex: 0 0 220px;
+  width: 220px;
+  align-self: stretch;
+}
+
+/* Collapsed: the aside keeps its slot in the flow but contributes nothing — the inner column
+   is `hidden` (display:none via base.css), so padding, border and the frame gap go too. */
+.ntcal--sidebar-collapsed .ntcal-shellframe { gap: 0; }
+.ntcal--sidebar-collapsed .ntcal-sidebar {
+  flex: 0 0 0;
+  width: 0;
+  overflow: hidden;
+  border: 0;
+  padding: 0;
+}
+
+.ntcal-sidebar-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 12px 4px 0;
+}
+
+/* --- "+ New event" ------------------------------------------------------------------------------ */
+
+/* Highest-emphasis control in the shell: solid teal, always-white label, semibold. Same solid
+   token pair as the active view in the switcher (tokens.css), so one host retune moves both;
+   the fill stays mid-dark in dark themes too, which is what keeps the white label ≥4.5:1. */
+.ntcal-sidebar-new {
+  width: 100%;
+  min-height: 34px;
+  background: var(--ntcal-teal-solid);
+  color: var(--ntcal-on-teal-solid);
+  border-color: var(--ntcal-teal-solid);
+  font-weight: 600;
+}
+.ntcal-sidebar-new:hover { background: var(--ntcal-teal-solid-hover); border-color: var(--ntcal-teal-solid-hover); }
+
+/* --- mini-month ---------------------------------------------------------------------------------- */
+
+.ntcal-minimonth { min-width: 0; }
+
+.ntcal-minihead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin-bottom: 2px;
+}
+.ntcal-mini-title {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ntcal-text-1);
+}
+/* The ‹ › buttons shrink to the grid: square, quiet, still focus-ringed by base.css. */
+.ntcal-minihead .ntcal-btn {
+  min-width: 26px;
+  min-height: 26px;
+  padding: 2px 6px;
+  line-height: 1;
+  color: var(--ntcal-text-2);
+}
+
+.ntcal-minigrid {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.ntcal-minigrid th {
+  padding: 2px 0;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  color: var(--ntcal-text-2);
+  text-align: center;
+}
+.ntcal-minigrid td { padding: 0; text-align: center; }
+
+/* One round day cell per weekday. Priority by source order: week highlight < today < selected,
+   so the selected day always reads as the current one however the highlights overlap. */
+.ntcal-mini-day {
+  display: block;
+  width: 26px;
+  height: 26px;
+  margin: 1px auto;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  font-size: 0.75rem;
+  color: var(--ntcal-text-1);
+}
+.ntcal-mini-day:hover { background: var(--ntcal-surface-2); }
+.ntcal-mini-day--outside { color: var(--ntcal-text-3); }
+.ntcal-mini-day--today {
+  font-weight: 700;
+  color: var(--ntcal-accent);
+  box-shadow: inset 0 0 0 1px var(--ntcal-accent);
+}
+.ntcal-mini-day--week {
+  background: color-mix(in oklab, var(--ntcal-accent) 14%, transparent);
+}
+.ntcal-mini-day--selected {
+  background: var(--ntcal-accent);
+  color: var(--ntcal-on-accent);
+}
+.ntcal-mini-day--week.ntcal-mini-day--selected { background: var(--ntcal-accent); }
+
+/* --- category visibility -------------------------------------------------------------------------- */
+
+.ntcal-categories {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-top: 1px solid var(--ntcal-line);
+  padding-top: 10px;
+}
+.ntcal-cat-heading {
+  margin: 0;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ntcal-text-2);
+}
+
+.ntcal-catlist { display: flex; flex-direction: column; gap: 2px; }
+
+.ntcal-cat-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 2px 4px;
+  border-radius: var(--ntcal-chip-radius);
+  font-size: 0.8125rem;
+  color: var(--ntcal-text-1);
+  cursor: pointer;
+}
+.ntcal-cat-row:hover { background: var(--ntcal-surface-2); }
+
+/* The checkbox is the control: a native input whose accent-color carries the category's own
+   colour (grid.css's `[data-color]` rules put it in `--c`), so the check reads as the category
+   without a separate swatch. Unchecked rows drop to the muted text — the state reads from the
+   check itself. Keyboard and focus ring come from the native input and base.css, untouched. */
+/* In a dark scheme the light-theme category colours sit only ~2.8:1 on the surface — under the
+   3:1 floor for a control's edge. light-dark() lifts them with white (hue and order preserved,
+   so the check still reads as its category) to ≥3.4:1; light is untouched. */
+.ntcal-cat-check {
+  flex: none;
+  accent-color: light-dark(var(--c, var(--ntcal-accent)),
+    color-mix(in oklab, var(--c, var(--ntcal-accent)) 86%, white));
+}
+.ntcal-cat-row:has(.ntcal-cat-check:not(:checked)) .ntcal-cat-name { color: var(--ntcal-text-2); }
+.ntcal-cat-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -6,6 +6,8 @@
 import { groupToolbar } from "./toolbar-groups.js";
 import { previewHTML, paintPreview } from "./markdown-preview.js";
 import { createSourceHighlighter } from "./markdown-source-highlight.js";
+import { normalizeImageOptions, imageFileCandidate, resolveImageFile, validateImageDestination } from "./markdown-image-files.js";
+import { openImagePopover } from "./markdown-image-popover.js";
 
 const isBlock = node => node.nodeType === 1 && /^(DIV|P)$/.test(node.tagName);
 const normalize = value => String(value ?? "").replace(/\r\n?/g, "\n");
@@ -466,9 +468,8 @@ function inlinePass(text, references, owners) {
         const explicit = referenceLabel(text, i + 1);
         const collapsed = text.startsWith("[]", i + 1);
         const label = explicit ? explicit.label : text.slice(bracket.content, i);
-        if (validReferenceLabel(label) && references.has(normalizeLabel(label))) {
-          suffix = { end: explicit?.end ?? (collapsed ? i + 3 : i + 1), reference: true };
-        }
+        const reference = validReferenceLabel(label) && references.get(normalizeLabel(label));
+        if (reference) suffix = { end: explicit?.end ?? (collapsed ? i + 3 : i + 1), reference };
       }
       if (suffix) {
         if (!owners) labels.push({ start: bracket.content, end: i });
@@ -477,8 +478,9 @@ function inlinePass(text, references, owners) {
         range(bracket.content, i, 3);
         protectedRanges.push({ start: i, end: suffix.end });
         const link = { start: bracket.start, end: suffix.end, image: bracket.image };
-        if (bracket.image && !suffix.reference) {
-          link.destinationStart = suffix.destinationStart; link.destinationEnd = suffix.destinationEnd;
+        if (bracket.image) {
+          if (suffix.reference) link.referenceDestination = suffix.reference;
+          else { link.destinationStart = suffix.destinationStart; link.destinationEnd = suffix.destinationEnd; }
         }
         linkRanges.push(link);
         if (suffix.reference) {
@@ -714,10 +716,20 @@ function extractDefinitions(context) {
     const text = source.slice(cursor), definition = referenceDefinition(text);
     if (!definition) break;
     const key = normalizeLabel(definition.label);
-    if (!context.document.references.has(key)) context.document.references.set(key, true);
     const count = text.slice(0, definition.end).split("\n").length;
     let offset = 0;
     for (const part of paragraph.slice(consumed, consumed + count)) {
+      // A definition can span lines, but its destination is always on one line.
+      if (!context.document.references.has(key) && offset <= definition.destinationStart &&
+          definition.destinationEnd <= offset + part.text.length) {
+        const point = position => {
+          const column = part.column + position - offset;
+          return part.sourceStart + (part.columns ? part.columns[column] : column);
+        };
+        context.document.references.set(key, {
+          destinationStart: point(definition.destinationStart), destinationEnd: point(definition.destinationEnd), shared: true
+        });
+      }
       const ranges = [[0, definition.destinationStart, "marker"],
         [definition.destinationStart, definition.destinationEnd, "url"],
         [definition.destinationEnd, definition.titleStart ?? definition.end, "marker"]];
@@ -1169,10 +1181,10 @@ function imageDestination(text, start, end, syntax) {
   let found = null;
   for (const range of region?.linkRanges || []) {
     const inside = start === end ? range.start < start && start < range.end : range.start <= start && end <= range.end;
-    if (range.image && range.destinationStart != null && inside &&
+    if (range.image && (range.referenceDestination || range.destinationStart != null) && inside &&
       (!found || range.end - range.start < found.end - found.start)) found = range;
   }
-  return found;
+  return found?.referenceDestination ?? found;
 }
 
 function enclosingFormat(text, selection, name) {
@@ -2042,6 +2054,8 @@ export function init(settings = {}) {
   if (mounted.has(element)) throw new TypeError("This element already has a Markdown editor.");
   if (settings.sourceHighlight != null && typeof settings.sourceHighlight !== "function") throw new TypeError("sourceHighlight must be a function.");
   const highlightSource = settings.sourceHighlight ? createSourceHighlighter(settings.sourceHighlight) : null;
+  const images = normalizeImageOptions(settings.images);
+  const imageFilesEnabled = images.enabled && (images.allowBase64 || typeof images.onInsert === "function");
   const previewRender = settings.preview?.render;
   if (settings.preview != null && (typeof settings.preview !== "object" || typeof previewRender !== "function")) throw new TypeError("preview.render must be a function.");
   const actions = resolveActions(settings.actions ?? (previewRender ? [...defaults.slice(0, -2), "preview", "side-by-side", "fullscreen", "guide"] : undefined));
@@ -2115,6 +2129,8 @@ export function init(settings = {}) {
   let tableMenu = null;
   const tableMenuButtons = [];
   let tablePicker = null, tableSnapshot = null, tableObserver = null, tableMessage, tableColumns, tableRows;
+  let imageSnapshot = null, imagePopover = null, imageWriting = false;
+  const imageObserver = new MutationObserver(() => cancelImages(false, true));
   let lastNotified = "";
   let finalText = "";
   let editDepth = 0, pendingRender = false, renderVersion = 0;
@@ -2215,13 +2231,18 @@ export function init(settings = {}) {
       if (onChange) onChange(value);
     }
   }
-  function replace(start, end, text, anchor = start + text.length, focus = anchor) {
+  function replace(start, end, text, anchor = start + text.length, focus = anchor, snapshot = null) {
     if (destroyed || composing) return false;
     closeTableUI(); emptyFormat = null; resetKeyboardHint();
     return edit(() => {
       content.focus();
+      if (snapshot && !validImageSnapshot(snapshot)) return false;
       const includeBR = select(start, end, true);
-      const result = document.execCommand("insertText", false, (includeBR ? "\n" : "") + text);
+      imageWriting = !!snapshot;
+      let result;
+      try { result = document.execCommand("insertText", false, (includeBR ? "\n" : "") + text); }
+      finally { imageWriting = false; }
+      if (snapshot && imageSnapshot === snapshot) imageObserver.takeRecords();
       if (!destroyed) { select(anchor, focus); render(); }
       return result;
     });
@@ -2554,43 +2575,53 @@ export function init(settings = {}) {
     }
     return replace(plan.start, plan.end, plan.value, plan.anchor, plan.focus);
   }
+  function selectImageURL(destination) {
+    select(destination.destinationStart, destination.destinationEnd);
+    if (destination.shared) {
+      const bounds = scroll.getBoundingClientRect(), url = savedRange.getBoundingClientRect();
+      const top = bounds.top + scroll.clientTop, bottom = top + scroll.clientHeight;
+      if (url.top < top) scroll.scrollTop += url.top - top;
+      else if (url.bottom > bottom) scroll.scrollTop += url.bottom - bottom;
+    }
+  }
   function insertTemplate(image = false) {
     const current = selected();
     if (!current) return false;
     const { model, start, end } = current, syntax = markdownTokens(model.text);
     const destination = image && imageDestination(model.text, start, end, syntax);
     if (destination) {
-      select(destination.destinationStart, destination.destinationEnd);
+      selectImageURL(destination);
       return true;
     }
-    const selection = templateSelection(model.text, start, end, syntax, image);
-    if (!selection) return false;
-    const { part } = selection, raw = model.text.split("\n")[part.index];
+    if (!templateSelection(model.text, start, end, syntax, image)) return false;
+    const selectedText = model.text.slice(start, end);
+    const label = image ? "image" : selectedText || "link";
+    const url = image ? (start === end ? "https://www.example.com/image.png" : selectedText.trim()) : "https://www.example.com";
+    if (image) {
+      try {
+        validateImageDestination(url, { allowBase64: false }, document);
+        if (/^blob:/i.test(url)) throw new Error();
+      } catch { return imageError("An image URL must use HTTP(S) or a relative path."); }
+    }
+    const plan = templatePlan(model.text, start, end, syntax, image, label, url);
+    if (!plan) return imageError(`${image ? "An image" : "A link"} cannot be inserted here without changing surrounding Markdown.`);
+    return replace(start, end, plan.text, plan.anchor, plan.focus);
+  }
+  function templatePlan(source, start, end, syntax, image, label, url, literalLabel = false) {
+    const selection = templateSelection(source, start, end, syntax, image);
+    if (!selection) return null;
+    const { part } = selection, raw = source.split("\n")[part.index];
     // Bare headings/items and the end of a task marker need a body separator.
     const separator = start === part.sourceStart + part.atx?.end && part.atx.end === part.atx.content ||
       start === part.sourceStart + part.taskMarker?.end ||
       start === part.sourceStart + raw.length && part.listMarkers.some(marker => marker.end === raw.length) && !/[\t ]$/.test(raw) ? " " : "";
-    const selectedText = model.text.slice(start, end);
-    const label = image ? "image" : selectedText || "link";
-    const escaped = label.replace(/[\\\[\]]/g, "\\$&");
-    let url = image ? (start === end ? "https://www.example.com/image.png" : selectedText.trim()) : "https://www.example.com";
-    if (image) {
-      // Validate without resolving against a file: demo or loading any resource.
-      let valid = false;
-      try { valid = !!url && !/[\x00-\x1f\x7f]/.test(url) && ["http:", "https:"].includes(new URL(url, "https://example.invalid/").protocol); }
-      catch { /* Malformed URL: leave the source untouched. */ }
-      if (!valid) {
-        errorText.data = "An image URL must use HTTP(S) or a relative path.";
-        error.hidden = false;
-        return false;
-      }
-      // Preserve the destination after Markdown unescaping/entity decoding.
-      url = url.replace(/[\\<>&]/g, "\\$&");
-    }
+    const escaped = label.replace(literalLabel ? /[!&*<>[\]\\_`|~]/g : /[\\\[\]]/g, "\\$&");
+    // Preserve the destination after Markdown unescaping/entity decoding.
+    if (image) url = url.replace(/[\\<>&|]/g, "\\$&");
     const angled = image && /[ ()]/.test(url);
     const text = separator + `${image ? "!" : ""}[${escaped}](${angled ? "<" : ""}${url}${angled ? ">" : ""})`;
     const anchor = start + separator.length + (image ? 1 : 0) + escaped.length + 3 + (angled ? 1 : 0);
-    const candidate = markdownTokens(model.text.slice(0, start) + text + model.text.slice(end));
+    const candidate = markdownTokens(source.slice(0, start) + text + source.slice(end));
     const recognized = candidate[part.index].regions?.some(region => region.linkRanges.some(range =>
       range.start === start + separator.length && range.end === start + text.length && !!range.image === image));
     const sameOwner = (oldNode, newNode) => {
@@ -2604,12 +2635,141 @@ export function init(settings = {}) {
       return !sameOwner(before.structure, after.structure) || index !== part.index &&
         (!!before.html !== !!after.html || !!before.fence !== !!after.fence || !!before.indentedCode !== !!after.indentedCode ||
           before.taskMarker?.checked !== after.taskMarker?.checked);
-    })) {
-      errorText.data = `${image ? "An image" : "A link"} cannot be inserted here without changing surrounding Markdown.`;
-      error.hidden = false;
-      return false;
+    })) return null;
+    return { text, anchor, focus: anchor + url.length };
+  }
+  function imageError(message) {
+    errorText.data = message;
+    error.hidden = false;
+    return false;
+  }
+  const imageLocationError = "An image cannot be inserted here without changing surrounding Markdown.";
+  const imageBusyNote = "An image insertion is already in progress. Try again when it finishes.";
+  const sourceAvailable = () => !destroyed && !composing && (!previewing || sideBySide);
+  function cancelImages(restoreFocus = false, notify = false) {
+    const snapshot = imageSnapshot;
+    imagePopover?.close(restoreFocus);
+    imagePopover = null; imageSnapshot = null;
+    imageObserver.disconnect();
+    snapshot?.resume?.();
+    if (notify && snapshot?.batch && !destroyed) imageError("Pending image insertion canceled.");
+  }
+  function captureImageSnapshot(point, fallback = true, batch = false) {
+    if (batch && imageSnapshot?.batch && validImageSnapshot(imageSnapshot)) {
+      imageError(imageBusyNote);
+      return null;
     }
-    return replace(start, end, text, anchor, anchor + url.length);
+    const replacedBatch = imageSnapshot?.batch;
+    cancelImages(false, true);
+    if (!replacedBatch) error.hidden = true;
+    if (!sourceAvailable() || !images.enabled) return null;
+    const model = textModel(content);
+    if (!point) remember();
+    const range = point || savedRange;
+    if (!owns(range) && !fallback) return null;
+    const start = owns(range) ? model.offset(range.startContainer, range.startOffset) : model.text.length;
+    const end = owns(range) ? model.offset(range.endContainer, range.endOffset) : start;
+    if (start == null || end == null) return null;
+    const selection = document.getSelection();
+    const backward = !point && start !== end && selection.rangeCount && owns(selection.getRangeAt(0)) &&
+      model.offset(selection.anchorNode, selection.anchorOffset) === end;
+    imageSnapshot = { start, end, backward, batch };
+    imageObserver.observe(content, { childList: true, characterData: true, subtree: true });
+    return imageSnapshot;
+  }
+  function validImageSnapshot(snapshot) {
+    if (!sourceAvailable() || imageSnapshot !== snapshot) return false;
+    if (imageObserver.takeRecords().length) { cancelImages(false, true); return false; }
+    return true;
+  }
+  function imagePlan(snapshot, url, alt) {
+    const { start, end } = snapshot, source = getMarkdown(), syntax = markdownTokens(source);
+    if (imageDestination(source, start, end, syntax)) return null;
+    return templatePlan(source, start, end, syntax, true, alt, url, true);
+  }
+  function placeMarkdownImage(snapshot, url, alt) {
+    if (!validImageSnapshot(snapshot)) return false;
+    const plan = imagePlan(snapshot, url, alt);
+    if (!plan) throw new Error(imageLocationError);
+    const caret = snapshot.start + plan.text.length;
+    if (!replace(snapshot.start, snapshot.end, plan.text, caret, caret, snapshot)) return false;
+    snapshot.start = snapshot.end = caret;
+    return true;
+  }
+  function fileAlt(file) {
+    return (typeof file?.name === "string" ? file.name.replace(/\.[^.]+$/, "") : "")
+      .replace(/[\x00-\x1f\x7f]/g, " ").trim() || "image";
+  }
+  async function placeImageFile(snapshot, file, alt) {
+    if (!validImageSnapshot(snapshot)) return false;
+    if (!imagePlan(snapshot, "image.png", "image")) throw new Error(imageLocationError);
+    const url = await resolveImageFile(file, images, document);
+    // The modal makes the source inert. Wait rather than trying a native edit behind it.
+    while (validImageSnapshot(snapshot) && guide?.open) {
+      await new Promise(resolve => { snapshot.resume = resolve; });
+      snapshot.resume = null;
+    }
+    if (!validImageSnapshot(snapshot)) return false;
+    return placeMarkdownImage(snapshot, url, alt?.trim() ? alt : fileAlt(file));
+  }
+  async function insertImage(file) {
+    if (!imageFilesEnabled) return false;
+    const snapshot = captureImageSnapshot();
+    if (!snapshot) return false;
+    try { return await placeImageFile(snapshot, file); }
+    catch { return false; }
+    finally { if (imageSnapshot === snapshot) cancelImages(); }
+  }
+  async function insertImageFiles(files, snapshot, alt) {
+    let inserted = false, message;
+    for (const file of files) {
+      if (!validImageSnapshot(snapshot)) return inserted;
+      try {
+        if (!await placeImageFile(snapshot, file, alt)) break;
+        inserted = true;
+      } catch (failure) { message ||= failure.message; }
+    }
+    if (!validImageSnapshot(snapshot)) return inserted;
+    if (imagePopover && !inserted && message) throw new Error(message);
+    if (!imagePopover) cancelImages();
+    if (message) imageError(message);
+    else if (snapshot.batch && errorText.data === imageBusyNote) error.hidden = true;
+    return inserted;
+  }
+  function imageToolbar(trigger) {
+    if (!images.enabled) return false;
+    if (imagePopover) { cancelImages(true); return false; }
+    const snapshot = captureImageSnapshot();
+    if (!snapshot) return false;
+    const text = getMarkdown(), syntax = markdownTokens(text);
+    // Select the existing inline URL or jump to the shared definition.
+    const destination = imageDestination(text, snapshot.start, snapshot.end, syntax);
+    if (destination && images.allowURL) {
+      cancelImages(); content.focus(); selectImageURL(destination);
+      return true;
+    }
+    if (!templateSelection(text, snapshot.start, snapshot.end, syntax, true) || destination || (!imageFilesEnabled && !images.allowURL)) {
+      cancelImages(); return false;
+    }
+    closeTableUI(); resetKeyboardHint();
+    imagePopover = openImagePopover({
+      element, trigger, options: images, fileEnabled: imageFilesEnabled,
+      initialURL: text.slice(snapshot.start, snapshot.end).trim(), initialAlt: "",
+      onFile: (file, alt) => placeImageFile(snapshot, file, alt),
+      onFiles: (files, alt) => insertImageFiles(files, snapshot, alt),
+      onURL: (url, alt) => placeMarkdownImage(snapshot, validateImageDestination(url, images, document), alt),
+      onClose(restoreFocus) {
+        const restore = restoreFocus && validImageSnapshot(snapshot);
+        imagePopover = null;
+        if (imageSnapshot === snapshot) { imageSnapshot = null; imageObserver.disconnect(); }
+        if (restore) {
+          select(snapshot.start, snapshot.end);
+          if (snapshot.backward) { const selection = document.getSelection(); selection.setBaseAndExtent(selection.focusNode, selection.focusOffset, selection.anchorNode, selection.anchorOffset); }
+          (trigger || content).focus();
+        }
+      }
+    });
+    return false;
   }
   function horizontalLine() {
     const current = selected();
@@ -2969,11 +3129,13 @@ export function init(settings = {}) {
     }).catch(fail);
   }
   function togglePreview(split = false) {
+    if (imagePopover) cancelImages();
     closeTableUI(); remember(); resetKeyboardHint();
     syncedScroll.delete(scroll); syncedScroll.delete(preview);
     const close = previewing && sideBySide === split;
     if (!previewing || sideBySide) sourceScroll = scroll.scrollTop;
     previewing = !close; sideBySide = previewing && split;
+    if (previewing && !sideBySide) cancelImages(false, true);
     previewVersion++;
     element.classList.toggle("lightmarkdown-split", sideBySide);
     preview.hidden = !previewing; scroll.hidden = previewing && !sideBySide;
@@ -2985,6 +3147,7 @@ export function init(settings = {}) {
     return true;
   }
   function openGuide() {
+    if (imagePopover) cancelImages();
     closeTableUI(); remember(); resetKeyboardHint();
     if (!guide) {
       guide = document.createElement("dialog");
@@ -3005,12 +3168,12 @@ export function init(settings = {}) {
       section("Lists and tasks", "Use bullets or numbers for lists. Task markers add an unchecked or checked item. Click a source task marker to check or uncheck it; the preview stays read-only. Enter continues a list; Enter on an empty item leaves one level.", "- First item\n- Second item\n\n1. First step\n2. Next step\n\n- [ ] To do\n- [x] Done");
       section("Links", "Put the label in brackets and the destination in parentheses.", "[Visit the example](https://example.com)");
       section("Quotes", "Start each quoted line with > and a space.", "> A quoted thought.\n> Continued on another line.");
-      section("Images", "The text in brackets describes the image. Use a URL or a relative path; this editor does not upload files or fetch images while you edit source.", "![A fox beside a tree](images/fox.png)");
+      section("Images", "The text in brackets describes the image. Use a URL or relative path, or pick, paste, or drop an image file when enabled. Files stay in the document unless your app handles uploads.", "![A fox beside a tree](images/fox.png)");
       section("Tables", "Separate cells with pipes and put a dash row below the header. Spaces do not need to line up. Colons in the dash row set left, center, or right alignment.", "| Name | Notes |\n| --- | --- |\n| Fox | In the woods |\n| Owl | Near the barn |\n\n| Left | Center | Right |\n| :--- | :---: | ---: |\n| A | B | C |");
       section("Code", "Use backticks for inline code. For a code block, put triple backticks on their own lines. An optional language name selects code colors when source highlighting or a preview highlighter is configured.", '`inline code`\n\n```javascript\nconst greeting = "Hello";\n```');
       section("Paragraphs and rules", "Leave a blank line between paragraphs. Put --- on a separate line with blank lines around it for a horizontal rule, not a heading underline.", "First paragraph.\n\nSecond paragraph.\n\n---\n\nAfter the rule.");
       section("Literal markers", "Put a backslash before punctuation when you want the marker itself, not formatting.", "\\*literal asterisks\\*");
-      const editing = document.createElement("p"); editing.textContent = "Link inserts a template with its URL selected. Image inserts a template, uses selected text as its URL, or selects an existing inline image’s URL. Table opens insertion, formatting, row, column, and alignment controls. Format Table lines up source columns with spaces. Edit image descriptions and table text directly in the source.";
+      const editing = document.createElement("p"); editing.textContent = "Link inserts a template with its URL selected. Image opens insertion options or selects an existing image’s URL. Editing a reference definition changes every image or link that uses it. Table opens insertion, formatting, row, column, and alignment controls. Format Table lines up source columns with spaces. Edit image descriptions and table text directly in the source.";
       const keys = document.createElement("p"); keys.textContent = "Default shortcuts: Ctrl/Cmd+B bold · Ctrl/Cmd+I italic · Ctrl/Cmd+K link · Ctrl/Cmd+backtick inline code. Tab indents; Shift+Tab unindents. Press Esc, then Tab (or Shift+Tab), to move focus out of the source. Your application may customize shortcuts.";
       const note = document.createElement("p"); note.textContent = "This editor follows CommonMark with selected GFM extensions, including tables, tasks, and strike-through. The specification link opens an external site.";
       const link = document.createElement("a"); link.textContent = "Read the CommonMark specification"; link.href = "https://spec.commonmark.org/"; link.target = "_blank"; link.rel = "noopener noreferrer";
@@ -3018,17 +3181,29 @@ export function init(settings = {}) {
       guide.append(heading, intro, sections, editing, keys, note, link, close);
       toolbar.parentElement.append(guide);
       listen(close, "click", () => guide.close());
-      listen(guide, "close", () => { if (!destroyed) { if (previewing && !sideBySide) preview.focus(); else restore(); updateButtons(); } });
+      listen(guide, "close", () => {
+        imageSnapshot?.resume?.();
+        if (!destroyed) { if (previewing && !sideBySide) preview.focus(); else restore(); updateButtons(); }
+      });
     }
     if (!guide.open) { guide.showModal(); guide.querySelector("h2").focus(); guide.scrollTop = 0; }
     return true;
   }
-  function invoke(action) {
+  function invoke(action, trigger = null) {
     if (destroyed || composing) return false;
-    if (action.name === "fullscreen" && !action.result) return toggleFullscreen();
+    if (action.name === "image" && !action.result) {
+      if (trigger) return imageToolbar(trigger);
+      // An explicitly configured shortcut retains the fast source command.
+      if (!images.enabled || !images.allowURL) return false;
+    }
+    if (action.name === "fullscreen" && !action.result) {
+      if (imagePopover) cancelImages();
+      return toggleFullscreen();
+    }
     if (action.name === "preview" && !action.result) return togglePreview();
     if (action.name === "side-by-side" && !action.result) return togglePreview(true);
     if (action.name === "guide" && !action.result) return openGuide();
+    if (imagePopover) cancelImages();
     if (previewing && !sideBySide && !action.result) return false;
     if (action.name === "table" && !action.result) return toggleTableMenu();
     const run = () => {
@@ -3082,7 +3257,7 @@ export function init(settings = {}) {
     formatDisabled.link = !!model && !link;
     const image = start != null && end != null ? imageDestination(model.text, start, end, syntax) ||
       templateSelection(model.text, start, end, syntax, true) : null;
-    formatDisabled.image = !!model && !image;
+    formatDisabled.image = !images.enabled || (!images.allowURL && !imageFilesEnabled) || !!model && (!image || !images.allowURL && image.destinationStart != null);
     const table = start != null && end != null ? tableSelection(model.text, start, end, syntax) : null;
     formatDisabled["table-insert"] = !!model && !table;
     formatDisabled["table-format"] = !!model && !tableFormatSelection(model.text, start, end, syntax);
@@ -3133,19 +3308,19 @@ export function init(settings = {}) {
       else line.append(document.createElement("br"));
       fragment.append(line);
     }
-    edit(() => closeTableUI()); savedRange = null; emptyFormat = null; resetKeyboardHint();
+    cancelImages(false, true); edit(() => closeTableUI()); savedRange = null; emptyFormat = null; resetKeyboardHint();
     content.replaceChildren(fragment);
     scroll.scrollTop = 0;
     render(true);
     return true;
   }
   const api = {
-    element, content, getMarkdown, setMarkdown, insertText,
+    element, content, getMarkdown, setMarkdown, insertText, insertImage,
     destroy() {
       if (destroyed) return;
       finalText = getMarkdown(); destroyed = true;
       exitFullscreen(false);
-      previewVersion++; closeTableUI(); tableMenu?.remove(); tablePicker?.remove(); guide?.remove(); savedRange = null; emptyFormat = null; tabEscape = false; mounted.delete(element);
+      previewVersion++; cancelImages(); closeTableUI(); tableMenu?.remove(); tablePicker?.remove(); guide?.remove(); savedRange = null; emptyFormat = null; tabEscape = false; mounted.delete(element);
       for (const cleanup of cleanups) cleanup();
       toolbar.remove(); scroll.remove(); preview.remove(); footer.remove();
       element.classList.remove(...ownedClasses, "lightmarkdown-composing", "lightmarkdown-split");
@@ -3169,6 +3344,9 @@ export function init(settings = {}) {
     if (["table", "table-insert"].includes(action.name) && !action.result) {
       button.setAttribute("aria-haspopup", action.name === "table" ? "menu" : "dialog"); button.setAttribute("aria-expanded", "false");
     }
+    if (action.name === "image" && !action.result) {
+      button.setAttribute("aria-haspopup", "dialog"); button.setAttribute("aria-expanded", "false");
+    }
     if (action.name === "table" && !action.result) listen(button, "keydown", event => {
       if (["ArrowDown", "ArrowUp"].includes(event.key) && !event.altKey && !event.ctrlKey && !event.metaKey && !composing) {
         event.preventDefault(); toggleTableMenu(event.key === "ArrowUp");
@@ -3179,7 +3357,7 @@ export function init(settings = {}) {
     if (action.icon != null) button.innerHTML = String(action.icon);
     else button.textContent = title;
     listen(button, "mousedown", event => event.preventDefault());
-    listen(button, "click", () => invoke(action));
+    listen(button, "click", () => invoke(action, button));
     toolbar.append(button); buttons.push({ button, action });
   }
   toolbar.append(error);
@@ -3194,7 +3372,7 @@ export function init(settings = {}) {
   });
   const fullscreenEscape = event => {
     if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || composing || !fullscreen) return;
-    if (guide?.open || tableSnapshot || tableMenu && !tableMenu.hidden) return;
+    if (guide?.open || imagePopover || tableSnapshot || tableMenu && !tableMenu.hidden) return;
     event.preventDefault(); event.stopPropagation(); exitFullscreen();
   };
   listen(document, "keydown", fullscreenEscape);
@@ -3222,8 +3400,8 @@ export function init(settings = {}) {
   });
   for (const type of ["pointerleave", "pointercancel", "contextmenu"]) listen(content, type, () => { taskPointer = null; });
   listen(content, "click", finishTaskClick);
-  listen(content, "input", () => { emptyFormat = null; resetKeyboardHint(); render(); });
-  listen(content, "compositionstart", () => { closeTableUI(); emptyFormat = null; resetKeyboardHint(); composing = true; element.classList.add("lightmarkdown-composing"); updateButtons(); });
+  listen(content, "input", () => { if (!imageWriting) cancelImages(false, true); emptyFormat = null; resetKeyboardHint(); render(); });
+  listen(content, "compositionstart", () => { cancelImages(false, true); closeTableUI(); emptyFormat = null; resetKeyboardHint(); composing = true; element.classList.add("lightmarkdown-composing"); updateButtons(); });
   listen(content, "compositionend", () => { composing = false; element.classList.remove("lightmarkdown-composing"); render(); });
   listen(content, "beforeinput", event => {
     if (event.inputType?.startsWith("format")) event.preventDefault();
@@ -3257,13 +3435,42 @@ export function init(settings = {}) {
       else if (event.shiftKey) { event.preventDefault(); document.execCommand("insertParagraph"); }
     }
   });
+  function hasRichClipboardText(data, text) {
+    if (!text?.trim()) return false;
+    // Rich clipboard payloads can contain both editable text and an image snapshot.
+    return Array.from(data.types || []).some(type => /^(?:text\/html|text\/rtf|application\/rtf)$/i.test(type));
+  }
   listen(content, "paste", event => {
     event.preventDefault();
-    const text = event.clipboardData?.getData("text/plain");
+    const data = event.clipboardData;
+    const text = data?.getData("text/plain");
+    if (sourceAvailable() && imageFilesEnabled && images.paste) {
+      const file = Array.from(data?.files || []).find(imageFileCandidate) || Array.from(data?.items || [])
+        .filter(item => item.kind === "file").map(item => item.getAsFile()).find(imageFileCandidate);
+      if (file && !hasRichClipboardText(data, text)) {
+        const snapshot = captureImageSnapshot(null, false, true);
+        if (snapshot) void insertImageFiles([file], snapshot);
+        return;
+      }
+    }
     if (!composing && text) insertText(text);
   });
   listen(content, "dragover", event => event.preventDefault());
-  listen(content, "drop", event => event.preventDefault());
+  listen(content, "drop", event => {
+    event.preventDefault();
+    if (!sourceAvailable() || !imageFilesEnabled || !images.dragDrop) return;
+    const files = Array.from(event.dataTransfer?.files || []);
+    if (!files.length) return;
+    const { clientX: x, clientY: y } = event;
+    const position = document.caretPositionFromPoint?.(x, y);
+    let range = document.caretRangeFromPoint?.(x, y);
+    if (position) {
+      range = document.createRange(); range.setStart(position.offsetNode, position.offset); range.collapse(true);
+    }
+    if (!owns(range)) return;
+    const snapshot = captureImageSnapshot(range, false, true);
+    if (snapshot) void insertImageFiles(files, snapshot);
+  });
   mounted.add(element);
   render();
   return api;

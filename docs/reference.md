@@ -11,7 +11,7 @@ The core libraries are independent vanilla JavaScript/CSS with no runtime
 dependencies. Examples below start with the HTML editor; later sections cover
 MaiDEn, Etch, and poliSH. See the [MeltDown guide](MeltDown.md) for the parser.
 
-**Version scope:** This reference covers **lightmetal 0.7.0**.
+**Version scope:** This reference covers **lightmetal 0.8.0**.
 
 **Your content belongs to you.** Data sovereignty is a permanent design
 constraint. No accounts, telemetry, analytics, vendor cloud, or automatic
@@ -688,8 +688,8 @@ high-water mark.
 
 The default Fullscreen button (`fullscreen`) expands MaiDEn to its document's
 viewport without hiding browser controls. It works in source and preview modes.
-Click again or press Escape to return. Help and the table picker receive Escape
-first. Text, native history, source selection, editor scroll, and page scroll
+Click again or press Escape to return. Help, the Image popover, and the table
+picker receive Escape first. Text, native history, source selection, editor scroll, and page scroll
 remain intact. Exiting or destroying the editor removes its fullscreen layout and
 page-scroll lock. Only one MaiDEn instance per document expands at a time.
 
@@ -705,10 +705,11 @@ if it must fill the page: those CSS properties can constrain fixed positioning.
 | `getMarkdown()` | Read Markdown, including its markers and trailing newlines. |
 | `setMarkdown(value)` | Replace the document, normalize CRLF/CR to LF, and call `onChange`. Not a native undo step. |
 | `insertText(value)` | Replace the current/saved selection through native editing. Useful for custom actions. |
+| `insertImage(file)` | Insert an image File or Blob at the current/saved selection; resolve to a boolean. See [MaiDEn images](#maiden-images). |
 | `destroy()` | Remove owned UI/listeners. Preserve application-owned host content. Safe to call twice. |
 
-Options are `element`, `actions`, `shortcuts`, `onChange`, `classes`, and optional
-`preview: { render }`.
+Options are `element`, `actions`, `shortcuts`, `onChange`, `classes`, `images`
+([MaiDEn images](#maiden-images)), and optional `preview: { render }`.
 `init()` starts empty and does not call `onChange`. `setMarkdown()` always notifies; edits notify when
 the text changes. Getters remain readable after teardown; setters/insertion return
 `false` after teardown or during composition. Use one instance per host.
@@ -766,16 +767,18 @@ across soft lines. Code Block wraps whole touched lines and removes an enclosing
 fenced block on repeat. Both code controls preserve list/quote containers and
 protect other literal contexts. Link inserts `[link](https://www.example.com)`
 without a prompt, using selected text as the label and selecting the URL for
-replacement. It does not fetch the address. The default Image button (`image`) inserts
-`![image](https://www.example.com/image.png)`. Highlighted text supplies the image
-**URL**, not the alt text; the URL stays selected after insertion. For example,
-selecting `photo.png` produces `![image](photo.png)`. Explicit `actions` lists can
-omit it, and an optional shortcut can invoke it. Image URLs must use HTTP(S) or a
-relative path. Inside a recognized inline image, Image selects its URL without
-changing source, notifying, or adding an undo step. Typing then replaces the URL
-in source; alt text and titles stay untouched. Reference images remain protected.
-Neither helper opens a prompt or fetches a resource. Edit alt text directly in
-source; file handling is a separate future slice.
+replacement. It does not fetch the address. The default Image button (`image`) opens
+an Upload/URL popover for a new image; see [MaiDEn images](#maiden-images). Inside a
+recognized image, Image selects its URL instead, without changing source,
+notifying, or adding an undo step. For a reference image, it selects the URL in
+the first matching definition. Typing there changes every image or link that uses
+that definition. Alt text and titles stay untouched. Explicit `actions`
+lists can omit Image. There is no default image shortcut. A bound shortcut keeps
+the quick template: it inserts `![image](https://www.example.com/image.png)`, and
+highlighted text supplies the image **URL**, not the alt text. For example,
+selecting `photo.png` produces `![image](photo.png)`, with the URL selected.
+Shortcut URLs must use HTTP(S) or a relative path. Neither Link nor Image fetches
+a resource.
 Link refuses multiline or protected
 selections and does not nest or edit existing links/images/autolinks. A whole
 selected inline code span can still become a code-formatted label. Direct heading
@@ -859,8 +862,8 @@ Shift+Tab from source still reaches the toolbar; its buttons stay in normal Tab
 order while focus remains inside the editor. A visible,
 screen-reader-associated hint explains the escape. Composition stays native.
 See `docs/markdown-commands.md` in this checkout for selection and state rules. The
-default toolbar includes Link, Image, and Table. There are no HTML-only modes, image
-uploads, a visual table grid, or separate Source mode.
+default toolbar includes Link, Image, and Table. There are no HTML-only modes, no visual
+table grid, and no separate Source mode.
 
 **MaiDEn styles your source; the optional renderer supplies HTML preview.**
 The highlighter recognizes underline-style (Setext) headings and multiline code
@@ -871,7 +874,8 @@ parentheses, escaped punctuation, titles, and emphasis/code in labels. Reference
 links, HTML-block context, and selected GFM strike/tasks/tables/autolinks are also
 recognized. The feature set focuses on everyday Markdown rather than every
 CommonMark/GFM extension. Pasted HTML becomes plain
-text; HTML/file drops are blocked. Literal links/images never navigate or load
+text. Image files can be pasted or dropped (see [MaiDEn images](#maiden-images));
+other drops are blocked. Literal links/images never navigate or load
 assets. The Link helper inserts a fixed HTTPS placeholder; typed Markdown stays
 untouched. Sanitize rendered HTML from untrusted documents before publishing it.
 
@@ -898,13 +902,95 @@ Linux WebKit can share undo across frames; the current Playwright Firefox runtim
 also has native parent/child focus and input-routing limitations. Frame history
 is not a cross-browser isolation guarantee, and the frame is not a security sandbox.
 
+### MaiDEn images
+
+MaiDEn's Image button opens a popover with **Upload** and **URL** tabs for new
+images. Inside an existing image, it selects the inline URL or the URL in the
+shared reference definition instead.
+A bound `image` shortcut keeps the quick `![image](https://www.example.com/image.png)`
+template; there is no default image shortcut. In source-only or Side-by-side view
+you can also paste or drop image files into the source, or insert one from code:
+
+```js
+const file = document.querySelector("input[type=file]").files[0];
+if (file) await editor.insertImage(file); // true or false
+```
+
+`insertImage(file)` takes a `File` or `Blob` created in the editor's own window.
+In an iframe setup, create or read the file inside the frame. It replaces the
+current or last saved source selection, or adds the image at the end. Unlike the
+HTML editor's `insertImage()`, it does not take URL strings. It shows no toolbar
+note, so check the result.
+
+JPEG, PNG, GIF, and WebP files up to 2 MiB work by default. A missing MIME type
+falls back to the file name's extension. Each successful file is one native Undo
+step and one `onChange` call. Dropped files go in drop order, one at a time. If
+source changes before a file is ready, MaiDEn stops the queue and ignores late
+results. See [the image rules](markdown-commands.md#images) for details.
+
+Pass these settings under `images`. They match the HTML editor's names:
+
+| Option | Default | Purpose |
+| --- | --- | --- |
+| `enabled` | `true` | Turn on the Image popover, file paste/drop, `insertImage()`, and a bound Image shortcut. |
+| `allowURL` | `true` | Show the URL tab, keep the shortcut template, and select existing image URLs. `false` leaves Upload only. |
+| `allowBase64` | `true` | Store files as base64 when there is no hook. Also accept base64 from the hook and the URL tab. |
+| `dragDrop` | `true` | Insert files dropped on the source or the Upload tab. |
+| `paste` | `true` | Insert pasted image files. |
+| `maxSize` | `2 * 1024 * 1024` | Largest file in bytes, checked before the hook runs. Also caps base64 results. |
+| `onInsert` | `null` | Async `(file) => url` hook for your own uploads. |
+
+Files need `allowBase64` or `onInsert`. Without either, Upload is hidden, pasted
+and dropped files are ignored, and `insertImage()` resolves to `false`. With
+`allowURL: false`, URLs returned by your hook still work. These settings guard
+insertion only. They don't filter Markdown you type, `setMarkdown()`, or what
+Preview loads; Preview keeps its own image policy.
+
+Base64 keeps each image inside the document, with no server. It also makes source
+large: a 2 MiB photo adds about 2.8 MB of text, and typing can slow down. Use a
+hook for big or frequent images.
+
+The upload hook works like the HTML editor's. It handles picked, pasted, dropped,
+and programmatically inserted files:
+
+```js
+const editor = maiden.init({
+  element: document.getElementById("markdown"),
+  images: {
+    allowBase64: false,
+    onInsert: async (file) => {
+      const body = new FormData();
+      body.append("image", file);
+      const response = await fetch("/upload", { method: "POST", body });
+      if (!response.ok) throw new Error("Upload failed");
+      return (await response.json()).url;
+    }
+  }
+});
+```
+
+Your app provides `/upload`. The hook can return an HTTP(S), protocol-relative,
+or relative URL, or a `blob:` URL from the editor's own origin. Base64 JPEG, PNG,
+GIF, and WebP data URLs work when `allowBase64` is on. Other schemes, such as
+`file:` or `javascript:`, are refused. If the hook throws, nothing is inserted.
+The popover or toolbar says "Could not upload the image.", and `insertImage()`
+resolves to `false`.
+
+`blob:` URLs are temporary. They break after a reload or when revoked, and MaiDEn
+never revokes them for you. Return a stable URL for Markdown you save. MaiDEn can't
+stop a hook once it starts. If it throws away a late result, your app still owns
+any upload or object URL the hook made.
+
+MaiDEn never fetches, decodes, or probes an image to check it. Reference-image
+editing is not included; edit reference definitions in source.
+
 ## Etch — sketch editing
 
 Etch is the suite's independent sketch editor. Its scripts and styles do not
 require the HTML editor, MaiDEn, MeltDown, or poliSH. Load `dist/etch.css` and
 `dist/etch.js`, then call `etch.createEtch(container)`. Give the container an
 explicit height. Minified and native ESM builds are also available.
-Etch assets are included in lightmetal 0.7.0.
+Etch assets are included in lightmetal 0.8.0.
 
 Etch owns transactional drawing Undo rather than browser-native text history.
 Applications own persistence through `save()`, `load()`, and change events.

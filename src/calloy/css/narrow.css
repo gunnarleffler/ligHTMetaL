@@ -1,0 +1,69 @@
+/* narrow.css — every rule gated on .ntcal--narrow (spec §5.6). Narrow mode is set from the host
+   element's measured width, so these rules key off the class only — never a media query. */
+
+.ntcal--narrow .ntcal-toolbar { gap: 6px; }
+/* Heading: in the toolbar DOM, inline at wide widths (toolbar.css). Narrow mode takes it out of
+   the control row — full row width and pushed to the end of the wrap — so it reads as its own
+   line directly beneath the toolbar again. The wider size restores the prominent look the
+   standalone line had. */
+.ntcal--narrow .ntcal-title {
+  order: 10;
+  flex-basis: 100%;
+  margin: 2px 0 6px;
+  font-size: 1.375rem;
+}
+
+/* View menu: 44px touch rows. The popup keeps its left:0 anchor to the trigger (toolbar.css),
+   so it grows rightwards and stays inside a narrow host's viewport without any positioning JS. */
+.ntcal--narrow .ntcal-viewopt { min-height: 44px; }
+
+/* Week collapses to one day column, driven by ‹ › day arrows instead of the week stepper. */
+.ntcal--narrow .ntcal-tg { --ntcal-col-min: 0px; }
+.ntcal--narrow .ntcal-tg-gutter { flex-basis: 44px; width: 44px; }
+.ntcal--narrow .ntcal-dayarrows { display: flex; }
+.ntcal--narrow .ntcal-tg-scroll { max-height: 60vh; }
+
+/* Month chips become dot + title; the time stays in the chip's aria-label. */
+.ntcal--narrow .ntcal-chip-time { display: none; }
+.ntcal--narrow .ntcal-chip::before {
+  content: '';
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--c, var(--ntcal-text-3));
+}
+.ntcal--narrow .ntcal-cell { min-height: 0; }
+
+/* All-day strip: one lane plus +n. */
+.ntcal--narrow .ntcal-tg-allday { --ntcal-lanes: 1; }
+
+/* The sheet becomes a bottom sheet in narrow mode; see sheet.css. */
+
+/* Gear dropdown: 44px touch rows. The popup anchors to the toolbar's right edge (toolbar.css),
+   so it stays inside a narrow host's viewport without any positioning JS. */
+.ntcal--narrow .ntcal-gearmenu > button { min-height: 44px; }
+
+/* Sidebar: collapsed by default in narrow mode (render.js computeCollapsed), but it never
+   fully leaves the UI — the toolbar toggle stays visible as the route to its controls. Expanded
+   in narrow mode the frame becomes a column and the sidebar is a full-width strip under the
+   toolbar; collapsed, it is display:none and the frame's gap goes, so the main column starts
+   flush at the host edge like it did before the sidebar existed. */
+.ntcal--narrow .ntcal-shellframe { flex-direction: column; gap: 0; }
+.ntcal--narrow .ntcal-sidebar { display: none; }
+.ntcal--narrow:not(.ntcal--sidebar-collapsed) .ntcal-sidebar {
+  display: block;
+  flex: 0 0 auto;
+  width: 100%;
+}
+.ntcal--narrow:not(.ntcal--sidebar-collapsed) .ntcal-sidebar-inner {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 16px;
+  padding: 4px 0 12px;
+  border-bottom: 1px solid var(--ntcal-line);
+}
+.ntcal--narrow .ntcal-sidebar-new { width: auto; min-height: 44px; }
+.ntcal--narrow .ntcal-categories { border-top: 0; padding-top: 0; }
+.ntcal--narrow .ntcal-cat-row { min-height: 36px; }

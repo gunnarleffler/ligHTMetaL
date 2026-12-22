@@ -1,0 +1,283 @@
+/* timegrid.css — Week/Day timed grid (spec §5.4).
+   Header and all-day strip sit outside the scroller, so only the timed area scrolls (scenario A-17).
+   Hour and half-hour lines are painted by background gradients driven by the measured hour height,
+   not by per-line elements. */
+
+.ntcal-tg {
+  --ntcal-col-min: 96px;
+  --ntcal-lane-height: 18px;
+  --ntcal-check-width: 20px;
+  border: 1px solid var(--ntcal-border);
+  border-radius: var(--ntcal-radius);
+  background: var(--ntcal-surface);
+  overflow: hidden;
+}
+
+.ntcal-tg-head,
+.ntcal-tg-allday,
+.ntcal-tg-canvas { display: flex; }
+
+.ntcal-tg-head { background: var(--ntcal-surface-2); border-bottom: 1px solid var(--ntcal-border); }
+.ntcal-tg-allday { background: var(--ntcal-surface-2); border-bottom: 1px solid var(--ntcal-border); align-items: stretch; }
+
+.ntcal-tg-gutter {
+  flex: 0 0 var(--ntcal-gutter-width);
+  width: var(--ntcal-gutter-width);
+  border-right: 1px solid var(--ntcal-line);
+  padding: 4px;
+  font-size: 0.6875rem;
+  color: var(--ntcal-text-2);
+}
+
+.ntcal-tg-dayheads,
+.ntcal-tg-alldaycols,
+.ntcal-tg-cols {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--ntcal-columns, 7), minmax(var(--ntcal-col-min), 1fr));
+}
+
+/* --- day header --- */
+/* Each .ntcal-tg-dayhead <button> is a direct grid item of .ntcal-tg-dayheads, one per column, so
+   the header tracks share the column template with .ntcal-tg-alldaycols and .ntcal-tg-cols. */
+.ntcal-tg-dayhead {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 4px 6px;
+  text-align: left;
+  color: var(--ntcal-text-2);
+}
+.ntcal-tg-dayname { font-size: 0.6875rem; text-transform: uppercase; letter-spacing: 0.04em; }
+/* Week heads stack the abbreviated weekday over the day's number; the number carries the date. */
+.ntcal-tg-daynum { font-size: 1.25rem; font-weight: 600; line-height: 1.2; color: var(--ntcal-text-1); }
+.ntcal-tg-dayhead--today {
+  background: color-mix(in oklab, var(--ntcal-accent) 10%, transparent);
+  box-shadow: inset 0 -2px 0 var(--ntcal-accent);
+}
+.ntcal-tg-dayhead--today .ntcal-tg-daynum { color: var(--ntcal-accent); }
+/* The selected date's cue: an accent ring around the head, distinct from today's underline tint
+   (view-timegrid.js adds the class from ctx.selectedDate). */
+.ntcal-tg-dayhead--selected {
+  box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--ntcal-accent) 55%, transparent);
+  border-radius: var(--ntcal-chip-radius);
+}
+.ntcal-tg-dayhead--weekend { background: color-mix(in oklab, var(--ntcal-accent) 2.5%, transparent); }
+.ntcal-tg--week .ntcal-tg-dayhead:last-child { padding-right: 36px; }
+.ntcal-tg-dayhead--frozen { opacity: 0.55; }
+
+/* Day view: the toolbar title already names the single day, so the one-column header row is
+   redundant and the full-width all-day strip becomes the top row. The header stays in the DOM
+   (the shared DOM contract counts it); display:none also takes it out of the a11y tree. */
+.ntcal-tg--day .ntcal-tg-head { display: none; }
+
+/* --- all-day strip --- */
+.ntcal-tg-alldaycol {
+  display: grid;
+  grid-template-rows: repeat(var(--ntcal-lanes, 3), var(--ntcal-lane-height));
+  gap: 1px;
+  padding: 2px 3px;
+  border-left: 1px solid var(--ntcal-line);
+}
+.ntcal-tg--day .ntcal-tg-alldaycol { padding-right: 36px; }
+.ntcal-tg-alldaychip {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: var(--ntcal-lane-height);
+  padding: 0 4px;
+  font-size: 0.6875rem;
+  line-height: var(--ntcal-lane-height);
+  text-align: left;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  border-left: 3px solid var(--c, var(--ntcal-default-color));
+  border-radius: var(--ntcal-chip-radius);
+  background: color-mix(in oklab, var(--c, var(--ntcal-default-color)) 14%, var(--ntcal-surface));
+  color: var(--ntcal-text-1);
+}
+.ntcal-tg-alldaytask { position: relative; min-width: 0; }
+.ntcal-tg-alldaychip--task { border-left-style: dashed; padding-left: var(--ntcal-check-width); }
+.ntcal-tg-alldaychip--done { color: var(--ntcal-text-2); }
+.ntcal-tg-alldaychip--done .ntcal-tg-alldaychip-title { text-decoration: line-through; }
+.ntcal-tg-alldaychip--open-start { border-left-width: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.ntcal-tg-alldaychip--open-end { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.ntcal-tg-allday-more {
+  height: var(--ntcal-lane-height);
+  padding: 0 4px;
+  font-size: 0.6875rem;
+  line-height: var(--ntcal-lane-height);
+  text-align: left;
+  color: var(--ntcal-text-2);
+}
+
+/* --- timed area --- */
+.ntcal-tg-scroll {
+  overflow-y: auto;
+  overflow-x: hidden;
+  max-height: min(72vh, var(--ntcal-grid-height));
+  touch-action: pan-y; /* vertical scroll must not hijack horizontal page swipe (spec §5.4) */
+}
+
+/* Waking-hours lock: the 07:00–22:00 grid is short enough to flow with the host page instead of
+   scrolling in its own panel. Both axes go visible together — a single-axis `visible` computes
+   to `auto` and would rebuild the scroller — and horizontal overflow stays clipped by .ntcal-tg
+   itself. The `.ntcal` prefix out-specifies narrow.css's `.ntcal--narrow .ntcal-tg-scroll`
+   { max-height: 60vh }, which is imported after this file; the lock must win even when narrow. */
+.ntcal .ntcal-tg--locked .ntcal-tg-scroll {
+  overflow: visible;
+  max-height: none;
+}
+.ntcal-tg-gutter--hours { position: relative; height: var(--ntcal-grid-height); }
+.ntcal-tg-hourlabel { position: absolute; right: 6px; transform: translateY(-50%); white-space: nowrap; }
+.ntcal-tg-cols { position: relative; height: var(--ntcal-grid-height); }
+
+.ntcal-tg-col {
+  position: relative;
+  border-left: 1px solid var(--ntcal-line);
+  background-image:
+    repeating-linear-gradient(to bottom, var(--ntcal-line) 0 1px, transparent 1px var(--ntcal-hour-height)),
+    repeating-linear-gradient(
+      to bottom,
+      color-mix(in oklab, var(--ntcal-line) 55%, transparent) 0 1px,
+      transparent 1px calc(var(--ntcal-hour-height) / 2)
+    );
+}
+/* A very light weekend tint so weekends stay subtly distinct without looking heavy. */
+.ntcal-tg-col--weekend {
+  background-color: color-mix(in oklab, var(--ntcal-surface-2) 45%, var(--ntcal-surface));
+}
+.ntcal-tg-col--frozen { opacity: 0.55; }
+
+/* --- event blocks --- */
+.ntcal-event {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  overflow: hidden;
+  /* A prominent 4px left edge in the palette colour carries the item's identity — but border +
+     padding is also the box's minimum width, and at extreme cluster densities a lane can be
+     narrower than that floor. The horizontal padding stays at 3px so the floor (4 + 6 = 10px)
+     remains under the smoke suite's 11px BOX_MIN tolerance (it was 3 + 8 = 11px before the
+     edge grew to 4px). */
+  padding: 0 3px;
+  text-align: left;
+  border: 0;
+  border-left: 4px solid var(--c, var(--ntcal-default-color));
+  border-radius: var(--ntcal-chip-radius);
+  background: color-mix(in oklab, var(--c, var(--ntcal-default-color)) 18%, var(--ntcal-surface));
+  color: var(--ntcal-text-1);
+}
+.ntcal-event-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; }
+.ntcal-event-time { font-size: 0.6875rem; color: var(--ntcal-text-2); white-space: nowrap; }
+.ntcal-event--task { border-left-style: dashed; }
+/* Room for the circle, as a margin on the contents: as padding it would be a minimum width, and the
+   box would outgrow a crowded cluster's lane. 4px of it is the box's own padding. */
+.ntcal-event--task > * { margin-left: calc(var(--ntcal-check-width) - 4px); }
+.ntcal-event--done { color: var(--ntcal-text-2); }
+.ntcal-event--done .ntcal-event-title { text-decoration: line-through; }
+.ntcal-event--compact { justify-content: center; font-size: 0.6875rem; }
+.ntcal-event--from-before { border-left-width: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.ntcal-event--to-after { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+
+/* --- task completion circle --- */
+/* A native checkbox laid over the space its task's button leaves free, just inside the 4px edge.
+   The input is the hit area; the circle and tick are its pseudo-elements. A pseudo-element's
+   painted box IS part of the input's hit area, so the ring's 1.5px border must not push the
+   circle past the input: the content width is capped at (100% - the two borders), keeping the
+   drawn ring — content + 3px — inside the hit area at every density, so it can never cover the
+   title, the next task's circle, or steal the click beside it (the input is a sibling painted
+   over the button). Forced colors drops the fill; the tick, a border, is recolored with the text
+   and alone marks a done task there. In the strip these defaults place it; a timed task sets its
+   own top/left/height and a maximum width inline (view-timegrid.js). */
+.ntcal-tg-check {
+  --ntcal-check-color: color-mix(in oklab, var(--c, var(--ntcal-default-color)) 75%, var(--ntcal-text-1));
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  grid-template: 100% / 100%;
+  width: var(--ntcal-check-width);
+  height: var(--ntcal-lane-height);
+  margin: 0 0 0 3px;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+}
+.ntcal-tg-check::before,
+.ntcal-tg-check::after { content: ''; grid-area: 1 / 1; place-self: center; }
+.ntcal-tg-check::before {
+  width: min(12px, 100%);
+  /* content-box sizing (the :where() reset does not reach pseudo-elements): the 1.5px borders
+     sit OUTSIDE the content width, so cap the content to keep ring + borders <= the hit area. */
+  max-width: calc(100% - 3px);
+  aspect-ratio: 1;
+  border: 1.5px solid var(--ntcal-check-color);
+  border-radius: 999px;
+  background: var(--ntcal-surface);
+}
+.ntcal-tg-check::after {
+  width: min(3px, 25%);
+  aspect-ratio: 1 / 2;
+  margin-top: -1px;
+  border: solid var(--ntcal-surface);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  visibility: hidden;
+}
+.ntcal-tg-check:checked::before { background: var(--ntcal-check-color); }
+.ntcal-tg-check:checked::after { visibility: visible; }
+.ntcal-tg-check:enabled:not(:checked):hover::before {
+  background: color-mix(in oklab, var(--ntcal-check-color) 25%, var(--ntcal-surface));
+}
+.ntcal-tg-check:focus-visible { outline: var(--ntcal-focus-ring); outline-offset: -1px; border-radius: var(--ntcal-chip-radius); }
+.ntcal-tg-check:disabled { cursor: default; opacity: 0.6; }
+
+/* Outside the visible hours (spec §5.2): the box is pinned to the window edge nearest its real
+   time, so its position says nothing about when it happens. A dashed edge on the side of the
+   hidden hours and a small arrow pointing toward them mark it; the aria-label states the real
+   time and "outside the hours shown". Tokens only, so the host's dark theme carries through. */
+.ntcal-event--outside-before { border-top: 1px dashed var(--ntcal-text-3); }
+.ntcal-event--outside-after { border-bottom: 1px dashed var(--ntcal-text-3); }
+.ntcal-event--outside-hours .ntcal-event-title::before {
+  content: '\2191\00a0'; /* ↑ */
+  color: var(--ntcal-text-2);
+}
+.ntcal-event--outside-after .ntcal-event-title::before { content: '\2193\00a0'; /* ↓ */ }
+
+.ntcal-tg-more {
+  position: absolute;
+  overflow: hidden;
+  padding: 0 4px;
+  font-size: 0.6875rem;
+  text-align: left;
+  color: var(--ntcal-text-2);
+  background: var(--ntcal-surface-2);
+  border-radius: var(--ntcal-chip-radius);
+  box-shadow: inset 0 0 0 1px var(--ntcal-line);
+}
+
+/* --- now-line (spec §5.4; §9.3 requires color-mix, not a theme color) --- */
+.ntcal-nowline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 4;
+  pointer-events: none;
+  background: color-mix(in oklab, var(--ntcal-accent) 70%, transparent);
+}
+.ntcal-nowline::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--ntcal-accent);
+}

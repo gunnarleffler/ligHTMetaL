@@ -1,0 +1,67 @@
+/* tokens.css — declarations only, fallbacks for standalone use.
+ * Follows ligHTMetaL's data-lightmetal-theme="auto|light|dark" contract (no JS adapter needed),
+ * while host --nt-* / --ntcal-* tokens continue to override any individual value. */
+[data-lightmetal-theme="light"] { --lightmetal-color-scheme: light; color-scheme: light; }
+[data-lightmetal-theme="dark"] { --lightmetal-color-scheme: dark; color-scheme: dark; }
+[data-lightmetal-theme="auto"] { --lightmetal-color-scheme: light dark; color-scheme: light dark; }
+
+.ntcal {
+  color-scheme: var(--lightmetal-color-scheme, light dark);
+  --ntcal-surface: var(--nt-bg-surface, light-dark(#ffffff, #1e1e1d));
+  --ntcal-surface-2: var(--nt-bg-subtle, light-dark(#f6f6f4, #262625));
+  --ntcal-border: var(--nt-border, light-dark(#d8d8d4, #3a3a38));
+  --ntcal-line: var(--nt-border-subtle, light-dark(#e8e8e4, #333331));
+  --ntcal-line-strong: var(--ntcal-line);
+  --ntcal-text-1: var(--nt-text, light-dark(#1b1b1a, #ececeb));
+  --ntcal-text-2: var(--nt-text-muted, light-dark(#5f5f5a, #a9a9a4));
+  --ntcal-text-3: var(--nt-text-faint, light-dark(#8a8a84, #83837e));
+  --ntcal-accent: var(--nt-link, light-dark(#2f5d50, #86c6b1));
+  /* Default hue for uncategorized tasks/events: a restrained cornflower blue that adapts to the
+     skin. Explicit [data-color] palette hues take precedence; this is only the uncolored path. */
+  --ntcal-default-color: var(--nt-default, light-dark(oklch(55% 0.15 250), oklch(72% 0.12 250)));
+  /* Text on --ntcal-accent primary buttons (≥4.5:1 in both themes). */
+  --ntcal-on-accent: var(--nt-on-accent, light-dark(#ffffff, #141c19));
+  --ntcal-danger: var(--nt-danger, light-dark(#a32d2a, #e08c89));
+  /* Non-fatal validation warnings. */
+  --ntcal-warning: var(--nt-warning, light-dark(#8a5a00, #e6b85c));
+  --ntcal-focus-ring: 2px solid var(--ntcal-accent);
+  /* Control hierarchy (New event, view switcher, Today, prev/next and day arrows, category
+     checks, "+n more"). Role-specific so a host can retune one role without dragging the rest
+     along, and theme-safe by computed contrast, not by hope:
+       • the text/icon teals and blues use light-dark(), so a host that declares
+         color-scheme (via data-bs-theme blocks or otherwise) gets a value cleared for its
+         actual surface — the light teal is ≥4.5:1 on white, the dark teal ≥4.5:1 on #1e1e1d.
+         light-dark() is read-only: it follows the inherited color-scheme, never forces one,
+         so the component still ships no theme logic and no prefers-color-scheme branch.
+       • solid-teal buttons (New event, active view) keep ONE mid-dark fill in both themes
+         with an always-white label: ≥4.5:1 for the text against the fill, ≥3:1 for the
+         button edge against light AND dark surfaces. That fill does not read
+         --ntcal-on-accent on purpose — dark hosts re-point --nt-on-accent to a dark colour
+         for --nt-link buttons, which would fail on a dark fill.
+       • every tint/translucent fill is alpha-based (color-mix with transparent), so the
+         host's surface shows through when it redeclares --ntcal-surface for dark.
+     Default hues sit beside the palette above (teal 190, blue 250). */
+  --ntcal-teal: var(--nt-teal, light-dark(oklch(45% 0.09 190), oklch(78% 0.10 190)));
+  --ntcal-teal-hover: var(--nt-teal-hover, light-dark(color-mix(in oklab, var(--ntcal-teal) 85%, black), color-mix(in oklab, var(--ntcal-teal) 80%, white)));
+  --ntcal-teal-fill: color-mix(in oklab, var(--ntcal-teal) 14%, transparent);
+  --ntcal-teal-fill-hover: color-mix(in oklab, var(--ntcal-teal) 26%, transparent);
+  --ntcal-teal-solid: var(--nt-teal-solid, oklch(54% 0.10 190));
+  --ntcal-teal-solid-hover: color-mix(in oklab, var(--nt-teal-solid, var(--ntcal-teal-solid)) 88%, black);
+  --ntcal-on-teal-solid: var(--nt-on-teal-solid, #ffffff);
+  --ntcal-today-blue: var(--nt-blue, light-dark(oklch(48% 0.13 250), oklch(80% 0.10 250)));
+  --ntcal-today-blue-hover: var(--nt-blue-hover, light-dark(color-mix(in oklab, var(--ntcal-today-blue) 85%, black), color-mix(in oklab, var(--ntcal-today-blue) 80%, white)));
+  --ntcal-today-fill: color-mix(in oklab, var(--ntcal-today-blue) 10%, transparent);
+  --ntcal-today-fill-hover: color-mix(in oklab, var(--ntcal-today-blue) 18%, transparent);
+  --ntcal-radius: var(--nt-radius, 6px);
+  --ntcal-chip-radius: calc(var(--ntcal-radius) - 2px);
+  --ntcal-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+  --ntcal-slot-height: 48px;
+  --ntcal-gutter-width: 56px;
+  --ntcal-month-cell-min-height: 96px;
+  --ntcal-allday-rows: 3;
+  --ntcal-event-min-height: 20px;
+  --ntcal-event-inline-height: 34px;
+  --ntcal-hit: 44px;
+  --ntcal-z-grid: 1;
+  --ntcal-z-sheet: 40;
+}

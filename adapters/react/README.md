@@ -1,6 +1,6 @@
 # ligHTMetaL React adapter
 
-Included as optional ESM files in **lightmetal 0.7.0**, not a separate package.
+Included as optional ESM files in **lightmetal 0.8.0**, not a separate package.
 See [the framework guide](../../docs/frameworks.md) for installation.
 
 Two components wrap the existing text editors without replacing native editing
